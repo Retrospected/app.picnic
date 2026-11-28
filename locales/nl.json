@@ -17,6 +17,19 @@
             "verify-failed": "Picnic heeft die code niet geaccepteerd. Codes verlopen na een paar minuten, dus sla je inloggegevens opnieuw op om een nieuwe te laten sturen.",
             "signin-needed": "Picnic vraagt om een SMS-code. Log in met je inloggegevens en vul vervolgens de ontvangen code in.",
             "startover-button": "Opnieuw beginnen"
+        },
+        "barcode": {
+            "heading": "Product toevoegen via barcode",
+            "info": "Voer een barcode in om het product aan je Picnic-mandje toe te voegen.",
+            "tip": "Scannen met je telefoon: zie de README. Een iPhone-opdracht of een Android-app kan de barcode naar Homey sturen.",
+            "label": "Barcode (EAN)",
+            "add-button": "Toevoegen aan mandje",
+            "empty": "Voer eerst een barcode in",
+            "digits-only": "Een barcode bevat alleen cijfers",
+            "searching": "Product zoeken…",
+            "error": "Fout:",
+            "added": "Product toegevoegd:",
+            "not-found": "Product niet gevonden"
         }
     },
     "tokens": {

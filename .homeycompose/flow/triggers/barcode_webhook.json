@@ -1,0 +1,22 @@
+{
+    "id": "barcode_webhook",
+    "title": {
+      "en": "Barcode scanned (webhook)",
+      "nl": "Barcode gescand (webhook)"
+    },
+    "hint": {
+      "en": "Triggers when a barcode is received via webhook. Use with iOS Shortcuts.",
+      "nl": "Triggert wanneer een barcode via webhook wordt ontvangen. Gebruik met iOS Shortcuts."
+    },
+    "tokens": [
+      {
+        "name": "barcode",
+        "type": "string",
+        "title": {
+          "en": "Barcode",
+          "nl": "Barcode"
+        },
+        "example": "8710398526717"
+      }
+    ]
+}

@@ -85,10 +85,40 @@
     "resetOrderStatus": {
       "method": "GET",
       "path": "/resetorderstatus"
+    },
+    "addProductByBarcode": {
+      "method": "POST",
+      "path": "/addProductByBarcode"
+    },
+    "barcodeWebhook": {
+      "method": "POST",
+      "path": "/barcode"
     }
   },
   "flow": {
     "triggers": [
+      {
+        "id": "barcode_webhook",
+        "title": {
+          "en": "Barcode scanned (webhook)",
+          "nl": "Barcode gescand (webhook)"
+        },
+        "hint": {
+          "en": "Triggers when a barcode is received via webhook. Use with iOS Shortcuts.",
+          "nl": "Triggert wanneer een barcode via webhook wordt ontvangen. Gebruik met iOS Shortcuts."
+        },
+        "tokens": [
+          {
+            "name": "barcode",
+            "type": "string",
+            "title": {
+              "en": "Barcode",
+              "nl": "Barcode"
+            },
+            "example": "8710398526717"
+          }
+        ]
+      },
       {
         "id": "delivery_announced",
         "title": {
@@ -363,6 +393,31 @@
             "placeholder": {
               "en": "bananas",
               "nl": "bananen"
+            }
+          }
+        ]
+      },
+      {
+        "id": "add_product_barcode",
+        "title": {
+          "en": "Add product by barcode",
+          "nl": "Voeg product toe via barcode"
+        },
+        "titleFormatted": {
+          "en": "Add product with barcode [[barcode]]",
+          "nl": "Voeg product met barcode [[barcode]] toe"
+        },
+        "hint": {
+          "en": "Looks the barcode up in Open Food Facts and adds the matching product to your Picnic cart",
+          "nl": "Zoekt de barcode op in Open Food Facts en voegt het bijbehorende product toe aan je Picnic-mandje"
+        },
+        "args": [
+          {
+            "name": "barcode",
+            "type": "text",
+            "placeholder": {
+              "en": "8710398526717",
+              "nl": "8710398526717"
             }
           }
         ]

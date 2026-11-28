@@ -81,6 +81,14 @@
     "resetOrderStatus": {
       "method": "GET",
       "path": "/resetorderstatus"
+    },
+    "addProductByBarcode": {
+      "method": "POST",
+      "path": "/addProductByBarcode"
+    },
+    "barcodeWebhook": {
+      "method": "POST",
+      "path": "/barcode"
     }
   }
 }

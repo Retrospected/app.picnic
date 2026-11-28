@@ -17,6 +17,19 @@
             "verify-failed": "Picnic did not accept that code. Codes expire after a few minutes, so login again to have a new one sent.",
             "signin-needed": "Picnic asked for an SMS code. The app does not request one by itself, so login again to have a code sent.",
             "startover-button": "Start over"
+        },
+        "barcode": {
+            "heading": "Add product by barcode",
+            "info": "Enter a barcode to add the product to your Picnic cart.",
+            "tip": "To scan with your phone, see the README: an iOS Shortcut or an Android app can send the barcode to Homey.",
+            "label": "Barcode (EAN)",
+            "add-button": "Add to cart",
+            "empty": "Enter a barcode first",
+            "digits-only": "A barcode contains only digits",
+            "searching": "Searching for the product…",
+            "error": "Error:",
+            "added": "Product added:",
+            "not-found": "Product not found"
         }
     },
     "tokens": {
