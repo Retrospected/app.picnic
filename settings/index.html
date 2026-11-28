@@ -24,6 +24,16 @@
       background-color: #d9edf7;
       color: #31708f;
     }
+    #barcode-phone {
+      margin-top: 15px;
+    }
+    #barcode-phone summary {
+      cursor: pointer;
+      font-weight: bold;
+    }
+    #barcode-phone code {
+      word-break: break-all;
+    }
   </style>
 </head>
 <body>
@@ -95,6 +105,23 @@
             <button id="add-barcode" class="btn btn-primary" type="button" data-i18n="settings.barcode.add-button"></button>
           </div>
           <div id="scan-result" style="display:none;"></div>
+          <details id="barcode-phone">
+            <summary data-i18n="settings.barcode.phone.heading"></summary>
+            <p data-i18n="settings.barcode.phone.intro"></p>
+            <p data-i18n="settings.barcode.phone.key"></p>
+            <p><span data-i18n="settings.barcode.phone.address-home"></span><br/><code>http://&lt;IP&gt;/api/app/app.picnic/barcode</code></p>
+            <p><span data-i18n="settings.barcode.phone.address-away"></span><br/><code>https://&lt;cloud id&gt;.connect.athom.com/api/app/app.picnic/barcode</code></p>
+            <p><strong data-i18n="settings.barcode.phone.iphone-heading"></strong></p>
+            <ol>
+              <li data-i18n="settings.barcode.phone.iphone-1"></li>
+              <li data-i18n="settings.barcode.phone.iphone-2"></li>
+              <li data-i18n="settings.barcode.phone.iphone-3"></li>
+              <li data-i18n="settings.barcode.phone.iphone-4"></li>
+            </ol>
+            <p><strong data-i18n="settings.barcode.phone.android-heading"></strong></p>
+            <p data-i18n="settings.barcode.phone.android"></p>
+            <p data-i18n="settings.barcode.phone.flow"></p>
+          </details>
         </div>
       </div>
     </div>

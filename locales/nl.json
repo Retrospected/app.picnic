@@ -21,15 +21,30 @@
         "barcode": {
             "heading": "Product toevoegen via barcode",
             "info": "Voer een barcode in om het product aan je Picnic-mandje toe te voegen.",
-            "tip": "Scannen met je telefoon: zie de README. Een iPhone-opdracht of een Android-app kan de barcode naar Homey sturen.",
+            "tip": "Hoe je met je telefoon scant, staat onder de knop.",
             "label": "Barcode (EAN)",
             "add-button": "Toevoegen aan mandje",
             "empty": "Voer eerst een barcode in",
             "digits-only": "Een barcode bevat alleen cijfers",
-            "searching": "Product zoeken…",
+            "searching": "Product zoeken...",
             "error": "Fout:",
             "added": "Product toegevoegd:",
-            "not-found": "Product niet gevonden"
+            "not-found": "Product niet gevonden",
+            "phone": {
+                "heading": "Scannen met je telefoon",
+                "intro": "Je telefoon scant de barcode en stuurt die naar Homey, en die zet het product in je mandje. Kent Open Food Facts de barcode niet, of vindt Picnic niets op de naam, dan wordt er niets toegevoegd en zegt je telefoon waarom.",
+                "key": "Je hebt een API-sleutel van Homey nodig: in de Homey-app onder Instellingen > API-sleutels. Een sleutel met alle rechten aangevinkt werkt. Houd hem voor jezelf, hij kan je hele Homey bedienen.",
+                "address-home": "Thuis, op je eigen wifi, met het IP-adres van je Homey:",
+                "address-away": "Overal anders, met de cloud-id die tools.developer.homey.app/tools/system toont:",
+                "iphone-heading": "iPhone en iPad: Opdrachten",
+                "iphone-1": "Maak in de app Opdrachten een nieuwe opdracht en voeg \"Scan QR-code of streepjescode\" toe.",
+                "iphone-2": "Voeg \"Haal inhoud van URL op\" toe met het adres hierboven. Onder het pijltje: Methode POST, en bij Kopteksten Authorization met \"Bearer \" en daarachter je API-sleutel.",
+                "iphone-3": "Vraag om hoofdtekst: JSON. Voeg een veld Tekst toe met de naam barcode en kies \"QR-/streepjescodes\" als waarde.",
+                "iphone-4": "Voeg \"Toon resultaat\" toe om te zien wat er is toegevoegd. Heeft je iPhone een Actieknop, dan start Instellingen > Actieknop > Opdracht hem met die knop.",
+                "android-heading": "Android: HTTP Shortcuts",
+                "android": "Installeer de app HTTP Shortcuts en een barcode-app (QR Droid, Barcode Scanner of Binary Eye). Maak een globale Static Variable met de naam barcode. Maak een Regular Shortcut: Method POST, het adres hierboven, een header Authorization met \"Bearer \" en je API-sleutel, en als body Custom Text van het type application/json: {\"barcode\": \"\"}, met de variabele barcode tussen de laatste twee aanhalingstekens. Onder Scripting, bij Run before execution: const code = scanBarcode(); if (!code) { abort(); } setVariable('barcode', code);",
+                "flow": "Scannen laat ook de flowkaart \"Barcode gescand\" afgaan. Voeg in een flow op die kaart het product niet nog een keer toe: het zit al in je mandje."
+            }
         }
     },
     "tokens": {

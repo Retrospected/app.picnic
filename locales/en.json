@@ -21,15 +21,30 @@
         "barcode": {
             "heading": "Add product by barcode",
             "info": "Enter a barcode to add the product to your Picnic cart.",
-            "tip": "To scan with your phone, see the README: an iOS Shortcut or an Android app can send the barcode to Homey.",
+            "tip": "How to scan with your phone is explained below the button.",
             "label": "Barcode (EAN)",
             "add-button": "Add to cart",
             "empty": "Enter a barcode first",
             "digits-only": "A barcode contains only digits",
-            "searching": "Searching for the product…",
+            "searching": "Searching for the product...",
             "error": "Error:",
             "added": "Product added:",
-            "not-found": "Product not found"
+            "not-found": "Product not found",
+            "phone": {
+                "heading": "Scan with your phone",
+                "intro": "Your phone scans the barcode and sends it to Homey, which puts the product in your cart. When Open Food Facts does not know the barcode, or Picnic finds nothing for its name, nothing is added and the phone says why.",
+                "key": "You need a Homey API key: in the Homey app under Settings > API Keys. A key with every right ticked works. Keep it to yourself, it can control your whole Homey.",
+                "address-home": "At home, on your own Wi-Fi, with the IP address of your Homey:",
+                "address-away": "Anywhere else, with the cloud id that tools.developer.homey.app/tools/system shows:",
+                "iphone-heading": "iPhone and iPad: Shortcuts",
+                "iphone-1": "Make a new shortcut in the Shortcuts app, and add \"Scan QR or Barcode\".",
+                "iphone-2": "Add \"Get Contents of URL\" with the address above. Under the arrow: Method POST, and a header Authorization with \"Bearer \" followed by your API key.",
+                "iphone-3": "Request Body: JSON. Add a Text field named barcode and pick \"QR/Barcode\" as its value.",
+                "iphone-4": "Add \"Show Result\" to see what was added. On an iPhone with an Action button, Settings > Action Button > Shortcut runs it from the button.",
+                "android-heading": "Android: HTTP Shortcuts",
+                "android": "Install the HTTP Shortcuts app and a barcode app (QR Droid, Barcode Scanner or Binary Eye). Add a global Static Variable named barcode. Add a Regular Shortcut: Method POST, the address above, a header Authorization with \"Bearer \" and your API key, and as body Custom Text of type application/json: {\"barcode\": \"\"}, with the variable barcode inserted between the last two quotes. Under Scripting, Run before execution: const code = scanBarcode(); if (!code) { abort(); } setVariable('barcode', code);",
+                "flow": "Scanning also fires the flow card \"Barcode scanned\". A flow on that card should not add the product again: it is already in your cart."
+            }
         }
     },
     "tokens": {

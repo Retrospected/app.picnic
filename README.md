@@ -97,11 +97,12 @@ what is known about the Picnic calls behind it in
 
 Picnic has no way to search by barcode, so the app asks
 [Open Food Facts](https://world.openfoodfacts.org) what the barcode (EAN) is,
-and searches Picnic for that product's name. When that finds nothing it tries
-the brand, and when Open Food Facts does not know the barcode at all, it
-searches Picnic for the barcode itself. The first product Picnic returns goes
-into your cart. Each barcode costs one call to Open Food Facts and a few
-searches at Picnic.
+and searches Picnic for that product's name. The first product Picnic returns
+goes into your cart. When Open Food Facts does not know the barcode, or Picnic
+finds nothing for the name, the barcode fails and nothing is added: searching
+for the brand instead would let Picnic pick any product of that brand, which is
+very likely the wrong one. Each barcode costs one call to Open Food Facts and
+one search at Picnic.
 
 There are three ways in:
 

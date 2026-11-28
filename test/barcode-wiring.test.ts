@@ -139,8 +139,8 @@ test('every barcode text the settings page uses is in both languages', () => {
   const root = path.join(__dirname, '..');
   const page = fs.readFileSync(path.join(root, 'settings', 'index.html'), 'utf8');
   const keys = [...new Set([
-    ...[...page.matchAll(/data-i18n="(settings\.barcode\.[\w-]+)"/g)].map((m) => m[1]),
-    ...[...page.matchAll(/Homey\.__\('(settings\.barcode\.[\w-]+)'\)/g)].map((m) => m[1]),
+    ...[...page.matchAll(/data-i18n="(settings\.barcode\.[\w.-]+)"/g)].map((m) => m[1]),
+    ...[...page.matchAll(/Homey\.__\('(settings\.barcode\.[\w.-]+)'\)/g)].map((m) => m[1]),
   ])];
   assert.ok(keys.length >= 10, 'found ' + keys.length + ' keys');
   for (const lang of ['en', 'nl']) {
@@ -148,6 +148,8 @@ test('every barcode text the settings page uses is in both languages', () => {
     for (const key of keys) {
       const text = key.split('.').reduce((o: any, p) => o && o[p], texts);
       assert.ok(typeof text === 'string' && text.length > 0, lang + ' misses ' + key);
+      // the page runs Angular, which would fill in {{…}} itself
+      assert.ok(!text.includes('{{'), lang + ' ' + key + ' contains {{');
     }
   }
 });

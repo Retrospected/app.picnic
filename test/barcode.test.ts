@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert';
 
-import { searchTermsFromOpenFoodFacts, findProductByBarcode, addProductByBarcode } from '../lib/barcode';
+import { productNameFromOpenFoodFacts, findProductByBarcode, addProductByBarcode } from '../lib/barcode';
 
 const BARCODE = "5449000000996";
 
@@ -30,33 +30,38 @@ function fakeUtils(found: Record<string, string>, cart: string | Error = "Coca-C
 
 test('a known product is searched for by its Dutch name first', () => {
   const body = off({ product_name_nl: "Cola", product_name: "Coca-Cola Original", brands: "Coca-Cola" });
-  assert.deepStrictEqual(searchTermsFromOpenFoodFacts(body, BARCODE), ["Cola", "Coca-Cola"]);
+  assert.strictEqual(productNameFromOpenFoodFacts(body), "Cola");
 });
 
-test('without a Dutch name the general name is used, then the brand', () => {
+test('without a Dutch name the general name is used', () => {
   const body = off({ product_name: "Coca-Cola Original", brands: "COCA-COLA SERVICES SA/NV" });
-  assert.deepStrictEqual(searchTermsFromOpenFoodFacts(body, BARCODE), ["Coca-Cola Original", "COCA-COLA SERVICES SA/NV"]);
+  assert.strictEqual(productNameFromOpenFoodFacts(body), "Coca-Cola Original");
 });
 
-test('a brand that is also the name is not searched for twice', () => {
-  assert.deepStrictEqual(searchTermsFromOpenFoodFacts(off({ brands: "Unox" }), BARCODE), ["Unox"]);
+test('the brand alone is not a name: Picnic would pick any product of it', () => {
+  assert.strictEqual(productNameFromOpenFoodFacts(off({ brands: "Unox" })), null);
 });
 
-test('an unknown product, or an unreadable answer, searches Picnic for the barcode itself', () => {
-  assert.deepStrictEqual(searchTermsFromOpenFoodFacts(off(null), BARCODE), [BARCODE]);
-  assert.deepStrictEqual(searchTermsFromOpenFoodFacts("<html>", BARCODE), [BARCODE]);
+test('an unknown product, or an unreadable answer, gives no name', () => {
+  assert.strictEqual(productNameFromOpenFoodFacts(off(null)), null);
+  assert.strictEqual(productNameFromOpenFoodFacts("<html>"), null);
 });
 
-test('a known product without any name gives nothing to search for', () => {
-  assert.deepStrictEqual(searchTermsFromOpenFoodFacts(off({ quantity: "1,5 l" }), BARCODE), []);
-});
-
-test('the brand is tried when the name finds nothing in Picnic', async () => {
-  const { utils, searched } = fakeUtils({ "Coca-Cola": "s100" });
+test('only the name is searched for: no brand, no barcode, when it finds nothing', async () => {
+  const { utils, searched } = fakeUtils({ "Coca-Cola": "s100", [BARCODE]: "s200" });
   const body = off({ product_name: "Coca-Cola Original", brands: "Coca-Cola" });
   const productId = await findProductByBarcode(utils, BARCODE, async () => body);
-  assert.strictEqual(productId, "s100");
-  assert.deepStrictEqual(searched, ["Coca-Cola Original", "Coca-Cola"]);
+  assert.ok(productId instanceof Error);
+  assert.strictEqual(productId.message, 'Product "Coca-Cola Original" not found in Picnic');
+  assert.deepStrictEqual(searched, ["Coca-Cola Original"]);
+});
+
+test('a barcode Open Food Facts does not know is a failure, without searching Picnic', async () => {
+  const { utils, searched } = fakeUtils({ [BARCODE]: "s200" });
+  const productId = await findProductByBarcode(utils, BARCODE, async () => off(null));
+  assert.ok(productId instanceof Error);
+  assert.strictEqual(productId.message, 'Barcode not found in Open Food Facts');
+  assert.deepStrictEqual(searched, []);
 });
 
 test('Open Food Facts not answering is an error, without searching Picnic', async () => {
@@ -79,10 +84,10 @@ test('a cart that refuses the product is answered as a failure', async () => {
   assert.deepStrictEqual(result, { success: false, error: "Couldn't add item" });
 });
 
-test('nothing found anywhere is a failure, and nothing goes in the cart', async () => {
+test('a name Picnic does not know is a failure, and nothing goes in the cart', async () => {
   const { utils, added } = fakeUtils({});
-  const result = await addProductByBarcode(utils, BARCODE, async () => off(null));
-  assert.deepStrictEqual(result, { success: false, error: 'Product not found in barcode database or Picnic' });
+  const result = await addProductByBarcode(utils, BARCODE, async () => off({ product_name: 'Onbekend' }));
+  assert.deepStrictEqual(result, { success: false, error: 'Product "Onbekend" not found in Picnic' });
   assert.deepStrictEqual(added, []);
 });
 

@@ -5,40 +5,34 @@ import type Utils from './utils'
 // barcodes, so the barcode is looked up in Open Food Facts first and the
 // product name found there is what Picnic is searched for.
 
-// What to search Picnic for, in order, given Open Food Facts' answer.
-//
-// - product found: its name (Dutch first), and then its brand if that differs
-// - product unknown, or the answer unreadable: the barcode itself, which
-//   Picnic sometimes still matches
-// - product found without anything to search for: nothing
-export function searchTermsFromOpenFoodFacts(body: string, barcode: string): string[] {
+// What Open Food Facts says about a barcode: unreadable (not an answer at all),
+// unknown, or found, with the name of the product when it has one. Only a
+// product name counts: the brand alone would let Picnic pick any product of
+// that brand, which is very likely the wrong one.
+function readOpenFoodFacts(body: string): { found: false, readable: boolean } | { found: true, name: string | null } {
   var data: any;
   try {
     data = JSON.parse(body);
   } catch (exception) {
-    return [barcode];
+    return { found: false, readable: false };
   }
 
   if (!data || data.status !== 1 || !data.product) {
-    return [barcode];
+    return { found: false, readable: true };
   }
 
   const product = data.product;
   const name = product.product_name_nl ||
                product.product_name ||
                product.generic_name_nl ||
-               product.generic_name ||
-               product.brands;
+               product.generic_name;
+  return { found: true, name: name || null };
+}
 
-  if (!name) {
-    return [];
-  }
-
-  const terms = [name];
-  if (product.brands && product.brands !== name) {
-    terms.push(product.brands);
-  }
-  return terms;
+// The product name to search Picnic for, or null when there is none.
+export function productNameFromOpenFoodFacts(body: string): string | null {
+  const answer = readOpenFoodFacts(body);
+  return answer.found ? answer.name : null;
 }
 
 // Open Food Facts' answer for a barcode, or null when it could not be asked.
@@ -71,7 +65,9 @@ function addOnce(utils: Utils, productId: string): Promise<string | Error> {
   return new Promise((resolve) => utils.addItemToCart(productId, resolve));
 }
 
-// The id of the Picnic product for a barcode, trying each search term in turn.
+// The id of the Picnic product for a barcode. Picnic is searched for the
+// product name only: when that finds nothing, the barcode fails rather than
+// putting something else in the cart.
 export async function findProductByBarcode(
   utils: Utils,
   barcode: string,
@@ -80,27 +76,24 @@ export async function findProductByBarcode(
   utils.homey.app.debug("Looking up barcode in Open Food Facts: " + barcode);
 
   const body = await lookup(barcode);
-  if (body === null) {
+  const answer = body === null ? null : readOpenFoodFacts(body);
+  if (answer === null || (!answer.found && !answer.readable)) {
     utils.homey.app.debug("ERROR looking up barcode " + barcode);
     return new Error('Error looking up barcode');
   }
-
-  const terms = searchTermsFromOpenFoodFacts(body, barcode);
-  if (terms.length === 0) {
+  if (!answer.found) {
+    return new Error('Barcode not found in Open Food Facts');
+  }
+  if (!answer.name) {
     return new Error('No product name found for barcode');
   }
 
-  for (const term of terms) {
-    utils.homey.app.debug("Searching Picnic for '" + term + "' (barcode " + barcode + ")");
-    const productId = await searchOnce(utils, term);
-    if (!(productId instanceof Error)) {
-      return productId;
-    }
+  utils.homey.app.debug("Searching Picnic for '" + answer.name + "' (barcode " + barcode + ")");
+  const productId = await searchOnce(utils, answer.name);
+  if (productId instanceof Error) {
+    return new Error('Product "' + answer.name + '" not found in Picnic');
   }
-
-  return new Error(terms[0] === barcode
-    ? 'Product not found in barcode database or Picnic'
-    : 'Product not found in Picnic');
+  return productId;
 }
 
 // Looks the barcode up and puts the product in the cart. Answers with the name
