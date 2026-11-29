@@ -33,17 +33,24 @@
             "phone": {
                 "heading": "Scannen met je telefoon",
                 "intro": "Je telefoon scant de barcode en stuurt die naar Homey, en die zet het product in je mandje. Kent Open Food Facts de barcode niet, of vindt Picnic niets op de naam, dan wordt er niets toegevoegd en zegt je telefoon waarom.",
-                "key": "Je hebt een API-sleutel van Homey nodig: in de Homey-app onder Instellingen > API-sleutels. Een sleutel met alle rechten aangevinkt werkt. Houd hem voor jezelf, hij kan je hele Homey bedienen.",
-                "address-home": "Thuis, op je eigen wifi, met het IP-adres van je Homey:",
+                "key": "De telefoon stuurt het geheim hieronder mee met elke barcode. Daarmee kan alleen boodschappen in je mandje worden gezet, verder niets op je Homey. Wie het heeft, kan dat ook, dus houd het bij je eigen telefoons. Nieuw maken laat het oude geheim ophouden te werken.",
+                "secret-label": "Geheim voor je telefoon",
+                "secret-copy": "Kopiëren",
+                "secret-copied": "Gekopieerd",
+                "secret-new": "Nieuw maken",
+                "secret-new-confirm": "Een telefoon die nog het oude geheim stuurt, kan dan geen producten meer toevoegen. Een nieuw geheim maken?",
+                "secret-error": "Het geheim kon niet worden opgehaald:",
+                "address-home": "Thuis, op je eigen wifi, met het IP-adres van je Homey met streepjes geschreven, bijvoorbeeld 192-168-1-20 voor 192.168.1.20. Dit gaat via HTTPS zonder je netwerk te verlaten:",
+                "address-home-http": "Sommige routers weigeren dat adres, omdat de naam naar je eigen netwerk wijst. Dan werkt http://<IP>/api/app/app.picnic/barcode ook, maar gaat het geheim onversleuteld over je wifi.",
                 "address-away": "Overal anders, met de cloud-id die tools.developer.homey.app/tools/system toont:",
                 "iphone-heading": "iPhone en iPad: Opdrachten",
                 "iphone-1": "Maak in de app Opdrachten een nieuwe opdracht en voeg \"Scan QR-code of streepjescode\" toe.",
-                "iphone-2": "Voeg \"Haal inhoud van URL op\" toe met het adres hierboven. Onder het pijltje: Methode POST, en bij Kopteksten Authorization met \"Bearer \" en daarachter je API-sleutel.",
-                "iphone-3": "Vraag om hoofdtekst: JSON. Voeg een veld Tekst toe met de naam barcode en kies \"QR-/streepjescodes\" als waarde.",
+                "iphone-2": "Voeg \"Haal inhoud van URL op\" toe met het adres hierboven. Onder het pijltje: Methode POST.",
+                "iphone-3": "Vraag om hoofdtekst: JSON. Voeg een veld Tekst toe met de naam barcode en \"QR-/streepjescodes\" als waarde, en een veld Tekst met de naam secret en het geheim hierboven als waarde.",
                 "iphone-4": "Voeg \"Toon resultaat\" toe om te zien wat er is toegevoegd. Heeft je iPhone een Actieknop, dan start Instellingen > Actieknop > Opdracht hem met die knop.",
                 "android-heading": "Android: HTTP Shortcuts",
-                "android": "Installeer de app HTTP Shortcuts en een barcode-app (QR Droid, Barcode Scanner of Binary Eye). Maak een globale Static Variable met de naam barcode. Maak een Regular Shortcut: Method POST, het adres hierboven, een header Authorization met \"Bearer \" en je API-sleutel, en als body Custom Text van het type application/json: {\"barcode\": \"\"}, met de variabele barcode tussen de laatste twee aanhalingstekens. Onder Scripting, bij Run before execution: const code = scanBarcode(); if (!code) { abort(); } setVariable('barcode', code);",
-                "flow": "Scannen laat ook de flowkaart \"Barcode gescand\" afgaan. Voeg in een flow op die kaart het product niet nog een keer toe: het zit al in je mandje."
+                "android": "Installeer de app HTTP Shortcuts en een barcode-app (QR Droid, Barcode Scanner of Binary Eye). Maak een globale Static Variable met de naam barcode. Maak een Regular Shortcut: Method POST, het adres hierboven, en als body Custom Text van het type application/json: {\"barcode\": \"\", \"secret\": \"\"}, met de variabele barcode tussen de eerste twee lege aanhalingstekens en het geheim hierboven tussen de laatste twee geplakt. Onder Scripting, bij Run before execution: const code = scanBarcode(); if (!code) { abort(); } setVariable('barcode', code);",
+                "flow": "Scannen laat ook de flowkaart \"Barcode gescand\" afgaan, zodra het product in je mandje zit of niet kon worden toegevoegd. De tokens zeggen of het lukte en welk product erin ging. Voeg in een flow op die kaart het product niet nog een keer toe: het zit al in je mandje."
             }
         }
     },

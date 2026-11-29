@@ -109,7 +109,16 @@
             <summary data-i18n="settings.barcode.phone.heading"></summary>
             <p data-i18n="settings.barcode.phone.intro"></p>
             <p data-i18n="settings.barcode.phone.key"></p>
-            <p><span data-i18n="settings.barcode.phone.address-home"></span><br/><code>http://&lt;IP&gt;/api/app/app.picnic/barcode</code></p>
+            <div class="form-group">
+              <label for="barcode-secret" data-i18n="settings.barcode.phone.secret-label"></label>
+              <input class="form-control" id="barcode-secret" type="text" readonly />
+            </div>
+            <div class="form-group">
+              <button id="copy-barcode-secret" class="btn btn-default" type="button" data-i18n="settings.barcode.phone.secret-copy"></button>
+              <button id="new-barcode-secret" class="btn btn-default" type="button" data-i18n="settings.barcode.phone.secret-new"></button>
+            </div>
+            <p><span data-i18n="settings.barcode.phone.address-home"></span><br/><code>https://&lt;IP-with-dashes&gt;.homey.homeylocal.com/api/app/app.picnic/barcode</code></p>
+            <p><small data-i18n="settings.barcode.phone.address-home-http"></small></p>
             <p><span data-i18n="settings.barcode.phone.address-away"></span><br/><code>https://&lt;cloud id&gt;.connect.athom.com/api/app/app.picnic/barcode</code></p>
             <p><strong data-i18n="settings.barcode.phone.iphone-heading"></strong></p>
             <ol>
@@ -275,6 +284,47 @@
               } else {
                 showResult('\u2717 ' + ((result && result.error) || Homey.__('settings.barcode.not-found')), 'error');
               }
+            });
+          });
+
+          // The secret a phone sends along with a barcode
+          var secretInput = document.getElementById('barcode-secret');
+          var copySecretBtn = document.getElementById('copy-barcode-secret');
+          var newSecretBtn = document.getElementById('new-barcode-secret');
+
+          function showSecret(err, result) {
+            if (err || !result || !result.secret) {
+              secretInput.value = Homey.__('settings.barcode.phone.secret-error') + ' ' + (err || '');
+              return;
+            }
+            secretInput.value = result.secret;
+          }
+
+          Homey.api('GET', '/barcodeSecret', null, showSecret);
+
+          copySecretBtn.addEventListener('click', function() {
+            secretInput.focus();
+            secretInput.select();
+            function copied() {
+              copySecretBtn.textContent = Homey.__('settings.barcode.phone.secret-copied');
+              setTimeout(function() {
+                copySecretBtn.textContent = Homey.__('settings.barcode.phone.secret-copy');
+              }, 2000);
+            }
+            // the clipboard API is not there in every webview the settings run in
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(secretInput.value).then(copied, function() {
+                if (document.execCommand('copy')) copied();
+              });
+            } else if (document.execCommand('copy')) {
+              copied();
+            }
+          });
+
+          newSecretBtn.addEventListener('click', function() {
+            Homey.confirm(Homey.__('settings.barcode.phone.secret-new-confirm'), 'warning', function(err, yes) {
+              if (err || !yes) return;
+              Homey.api('POST', '/barcodeSecret', {}, showSecret);
             });
           });
 

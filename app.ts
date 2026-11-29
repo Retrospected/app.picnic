@@ -295,10 +295,11 @@ class Picnic extends Homey.App {
     this._barcodeWebhookTrigger = this._triggerCard('barcode_webhook');
   }
 
-  // Fires the "barcode scanned" card for a barcode that came in via the webhook.
-  async triggerBarcodeWebhook(barcode: string) {
+  // Fires the "barcode scanned" card for a barcode that came in via the
+  // webhook, once it is known whether its product went in the cart.
+  async triggerBarcodeWebhook(barcode: string, success: boolean, product: string) {
     this.debug("Triggering barcode webhook with: " + barcode);
-    await this._barcodeWebhookTrigger.trigger({ barcode: barcode });
+    await this._barcodeWebhookTrigger.trigger({ barcode, success, product });
     return true;
   }
 

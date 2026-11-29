@@ -1,5 +1,6 @@
 import type { PicnicHomey } from './lib/baseclass';
-import { addProductByBarcode as addByBarcode } from './lib/barcode';
+import { addProductByBarcode as addByBarcode, isBarcode } from './lib/barcode';
+import { getSecret, newSecret, secretMatches, rateLimiter } from './lib/barcodesecret';
 
 // What Homey hands an API handler: the Homey the app runs in, and the request.
 interface ApiRequest {
@@ -35,30 +36,78 @@ export async function resetOrderStatus({ homey, query }: ApiRequest) {
   return "OK";
 }
 
-// The barcode field on the settings page.
-export async function addProductByBarcode({ homey, body }: ApiRequest) {
-  const barcode = String(body?.barcode ?? "").trim();
-  homey.app.debug("API: Adding product by barcode: " + barcode);
-  return await addByBarcode(homey.app.utils, barcode);
+// A barcode as it came with a request. Only a string or a number is one: an
+// object would otherwise become "[object Object]".
+function barcodeFrom(value: unknown): string {
+  if (typeof value === 'string') return value.trim();
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+  return "";
 }
 
-// For iOS Shortcuts and the like: fires the "barcode scanned" card and adds
-// the product as well. Takes the barcode from the body or the query.
+// What the settings page and a phone have in common: the product is looked
+// up and put in the cart. A phone also fires the "Barcode scanned" card once
+// that is done, saying whether it worked; a flow card that cannot be fired
+// does not change what the phone is told.
+async function addBarcode(homey: PicnicHomey, barcode: string, fireTrigger: boolean) {
+  const result = await addByBarcode(homey.app.utils, barcode);
+
+  if (fireTrigger && isBarcode(barcode)) {
+    try {
+      await homey.app.triggerBarcodeWebhook(barcode, result.success, result.success ? result.productName : "");
+    } catch (err: any) {
+      homey.app.debug("Webhook: Flow trigger failed: " + (err && err.message));
+    }
+  }
+
+  return result;
+}
+
+// The barcode field on the settings page.
+export async function addProductByBarcode({ homey, body }: ApiRequest) {
+  const barcode = barcodeFrom(body?.barcode);
+  homey.app.debug("API: Adding product by barcode: " + barcode);
+  return await addBarcode(homey, barcode, false);
+}
+
+// The secret a phone needs, for the settings page to show. Made the first
+// time it is asked for.
+export async function getBarcodeSecret({ homey }: ApiRequest) {
+  return { secret: getSecret(homey.settings) };
+}
+
+// A new secret, from the settings page. The old one stops working.
+export async function newBarcodeSecret({ homey }: ApiRequest) {
+  homey.app.debug("API: A new barcode secret was made");
+  return { secret: newSecret(homey.settings) };
+}
+
+// An error that Homey answers with the given HTTP status, rather than 500.
+function refusal(statusCode: number, message: string) {
+  return Object.assign(new Error(message), { statusCode });
+}
+
+// A few scans a second is more than a person with a phone manages.
+const webhookAllowed = rateLimiter(10, 5000);
+
+// For a phone: a public route, so it needs no Homey API key, guarded by the
+// app's own secret instead. Takes the barcode and the secret from the body or
+// the query. Never log the secret, nor the body it came in.
 export async function barcodeWebhook({ homey, body, query }: ApiRequest) {
-  const barcode = String(body?.barcode ?? query?.barcode ?? "").trim();
+  if (!webhookAllowed()) {
+    throw refusal(429, 'Too many requests, try again in a few seconds');
+  }
+  if (!secretMatches(homey.settings, body?.secret ?? query?.secret)) {
+    homey.app.debug("Webhook: Refused a request without the right secret");
+    throw refusal(401, 'Unauthorized: send the secret from the Picnic app settings');
+  }
+
+  const barcode = barcodeFrom(body?.barcode ?? query?.barcode);
   if (!barcode) {
-    return { success: false, error: 'No barcode provided. Use ?barcode=123456 or POST with {barcode: "123456"}' };
+    return { success: false, error: 'No barcode provided. POST with {"barcode": "123456", "secret": "…"}' };
   }
 
   homey.app.debug("Webhook: Received barcode: " + barcode);
 
-  // a flow that cannot be triggered should not keep the product out of the cart
-  try {
-    await homey.app.triggerBarcodeWebhook(barcode);
-  } catch (err: any) {
-    homey.app.debug("Webhook: Flow trigger failed: " + (err && err.message));
-  }
-
-  const result = await addByBarcode(homey.app.utils, barcode);
+  const result = await addBarcode(homey, barcode, true);
   return result.success ? { ...result, barcode } : result;
 }

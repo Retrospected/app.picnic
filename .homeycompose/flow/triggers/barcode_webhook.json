@@ -1,22 +1,40 @@
 {
     "id": "barcode_webhook",
     "title": {
-      "en": "Barcode scanned (webhook)",
-      "nl": "Barcode gescand (webhook)"
+        "en": "Barcode scanned (webhook)",
+        "nl": "Barcode gescand (webhook)"
     },
     "hint": {
-      "en": "Triggers when a barcode is received via webhook. Use with iOS Shortcuts.",
-      "nl": "Triggert wanneer een barcode via webhook wordt ontvangen. Gebruik met iOS Shortcuts."
+        "en": "Triggers when a phone has sent a barcode to the app, once its product has been added to the cart or could not be.",
+        "nl": "Triggert wanneer een telefoon een barcode naar de app heeft gestuurd, zodra het product in het mandje zit of dat niet lukte."
     },
     "tokens": [
-      {
-        "name": "barcode",
-        "type": "string",
-        "title": {
-          "en": "Barcode",
-          "nl": "Barcode"
+        {
+            "name": "barcode",
+            "type": "string",
+            "title": {
+                "en": "Barcode",
+                "nl": "Barcode"
+            },
+            "example": "8710398526717"
         },
-        "example": "8710398526717"
-      }
+        {
+            "name": "success",
+            "type": "boolean",
+            "title": {
+                "en": "Added to cart",
+                "nl": "Toegevoegd aan mandje"
+            },
+            "example": true
+        },
+        {
+            "name": "product",
+            "type": "string",
+            "title": {
+                "en": "Product",
+                "nl": "Product"
+            },
+            "example": "Coca-Cola 1,5 L"
+        }
     ]
 }

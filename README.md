@@ -27,7 +27,7 @@ Polling the status of your Picnic account and providing trigger flowcards based 
   - eta date
   - eta begin and eta end of the timeframe the delivery was expected in
   - delivery time, the moment the groceries were actually delivered. Picnic usually drops a finished delivery from its response without saying when it arrived, in which case this is the moment the app noticed
-- A barcode has been scanned, with the barcode as token. It fires when a barcode reaches the app's `/barcode` route, see [Adding products by barcode](#adding-products-by-barcode)
+- A barcode has been scanned, with the barcode, whether its product was added and which product that was as tokens. It fires when a barcode has reached the app's `/barcode` route and the app has tried to add its product, see [Adding products by barcode](#adding-products-by-barcode)
 
 ## Dashboard Widget
 A "Delivery" widget for Homey Dashboards, which shows the one thing a screen on
@@ -108,39 +108,54 @@ There are three ways in:
 
 - **The settings page** has a field to type a barcode in, which is also the
   quickest way to see whether a barcode is found at all.
-- **The flow card** "Add product with barcode … to cart" takes the barcode as
-  an argument, for a barcode that comes from somewhere in a flow.
+- **The flow card** "Add product with barcode …" takes the barcode as
+  an argument, for a barcode that comes from somewhere in a flow. When the
+  product cannot be added, the card fails and the flow says why.
 - **The `/barcode` route** is for scanning with a phone. It adds the product to
-  your cart, answers with what it added, and fires the "Barcode scanned" trigger
-  as well, so a flow can do something else with it, like sending a
-  notification. A flow on that trigger should not add the product again: the
-  route already did.
+  your cart, answers with what it added, and then fires the "Barcode scanned"
+  trigger, with whether it worked and what went in, so a flow can do something
+  else with it, like sending a notification. A flow on that trigger should not
+  add the product again: the route already did.
+
+A barcode is 8 to 14 digits; anything else is refused before Open Food Facts
+is asked.
 
 ### Scanning with your phone
 
-The phone scans the barcode and sends it to your Homey:
+The phone scans the barcode and sends it to your Homey, with the app's secret:
 
 ```
 POST <your Homey>/api/app/app.picnic/barcode
-Authorization: Bearer <API key>
 Content-Type: application/json
 
-{"barcode": "5449000000996"}
+{"barcode": "5449000000996", "secret": "<secret from the app settings>"}
 ```
 
 and gets back `{"success": true, "productName": "…", "barcode": "…"}`, or
 `{"success": false, "error": "…"}` saying why it was not added.
 
-**The API key** is made in the Homey app, under Settings → API Keys. The
-route is not public, so a request without a key, or with a key that lacks
-the rights, is refused with `403 Missing Scopes`. A key with every right ticked
-works. The key can control your whole Homey and ends up on your phone, so keep
-the shortcut to yourself, and delete the key in the Homey app once you no
-longer use it.
+**The secret** is on the app's settings page, under "Scan with your phone",
+with a button to copy it. The app makes it the first time the page is opened.
+The route is public, so the phone needs no Homey API key, which would be able
+to control your whole home; the secret can do nothing but put groceries in the
+cart. A request without it, or with an old one, is refused. "Generate new"
+makes a new secret and the old one stops working, for when a phone is lost or
+the shortcut was shared. Homey does not pass request headers on to the app, so
+the secret goes in the body rather than in an `Authorization` header (`?secret=`
+in the query works too, but a URL is more likely to end up in a log). The route
+answers at most 10 requests per 5 seconds, since the cloud address can be
+reached from anywhere.
 
-**Your Homey** is `http://<IP address of your Homey>` at home, on your own
-Wi-Fi. To scan anywhere else, use `https://<cloud id>.connect.athom.com`, with
-the `cloudId` that [tools.developer.homey.app/tools/system](https://tools.developer.homey.app/tools/system)
+**Your Homey** at home, on your own Wi-Fi, is
+`https://<IP address with dashes>.homey.homeylocal.com`, for example
+`https://192-168-1-20.homey.homeylocal.com` for a Homey at 192.168.1.20. That
+name points at the IP address in it and Homey has a certificate for it, so the
+request is encrypted and still never leaves your network. Some routers refuse
+names that point into your own network (DNS rebinding protection); then
+`http://<IP address of your Homey>` works as well, but the secret goes over
+your Wi-Fi unencrypted. To scan anywhere else, use
+`https://<cloud id>.connect.athom.com`, with the `cloudId` that
+[tools.developer.homey.app/tools/system](https://tools.developer.homey.app/tools/system)
 shows for your Homey.
 
 #### iPhone and iPad: Shortcuts
@@ -150,10 +165,9 @@ In the Shortcuts app, make a new shortcut with these actions, in this order:
 1. **Scan QR or Barcode**
 2. **Get Contents of URL**, with the URL above, and under the arrow:
    - Method: **POST**
-   - Headers: add `Authorization` with the value `Bearer ` followed by your
-     API key
    - Request Body: **JSON**, with a **Text** field named `barcode`, and as its
-     value the **QR/Barcode** variable from the first action
+     value the **QR/Barcode** variable from the first action, and a **Text**
+     field named `secret` with the secret from the app settings
 3. **Show Result**, with the **Contents of URL** of the second action, to see
    what was added. Leave it out if you do not want to see anything.
 
@@ -171,10 +185,10 @@ Eye next to it.
    Variable** named `barcode`.
 2. Add a **Regular Shortcut** with:
    - Method **POST** and the URL above
-   - Request Headers: `Authorization` with `Bearer ` and your API key
    - Request Body: **Custom Text**, content type `application/json`, and
-     `{"barcode": "{{barcode}}"}` as the text, with `{{barcode}}` inserted
-     through the variable button
+     `{"barcode": "{{barcode}}", "secret": "<secret>"}` as the text, with
+     `{{barcode}}` inserted through the variable button and the secret from
+     the app settings pasted in place of `<secret>`
    - Under Scripting, *Run before execution*:
      ```js
      const code = scanBarcode();

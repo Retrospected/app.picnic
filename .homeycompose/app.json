@@ -86,9 +86,18 @@
       "method": "POST",
       "path": "/addProductByBarcode"
     },
+    "getBarcodeSecret": {
+      "method": "GET",
+      "path": "/barcodeSecret"
+    },
+    "newBarcodeSecret": {
+      "method": "POST",
+      "path": "/barcodeSecret"
+    },
     "barcodeWebhook": {
       "method": "POST",
-      "path": "/barcode"
+      "path": "/barcode",
+      "public": true
     }
   }
 }

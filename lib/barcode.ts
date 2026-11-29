@@ -5,12 +5,27 @@ import type Utils from './utils'
 // barcodes, so the barcode is looked up in Open Food Facts first and the
 // product name found there is what Picnic is searched for.
 
+// What a barcode looks like: EAN-8 up to GTIN-14, digits only.
+const BARCODE = /^\d{8,14}$/;
+
+export function isBarcode(barcode: string): boolean {
+  return BARCODE.test(barcode);
+}
+
+// How Open Food Facts answered: the HTTP status and the body.
+export interface OpenFoodFactsAnswer {
+  statusCode: number;
+  body: string;
+}
+
+export type Lookup = (barcode: string) => Promise<OpenFoodFactsAnswer | null>;
+
 // What Open Food Facts says about a barcode: unreadable (not an answer at all),
 // unknown, or found, with the name of the product when it has one. Only a
 // product name counts: the brand alone would let Picnic pick any product of
 // that brand, which is very likely the wrong one.
 function readOpenFoodFacts(body: string): { found: false, readable: boolean } | { found: true, name: string | null } {
-  var data: any;
+  let data: any;
   try {
     data = JSON.parse(body);
   } catch (exception) {
@@ -36,20 +51,23 @@ export function productNameFromOpenFoodFacts(body: string): string | null {
 }
 
 // Open Food Facts' answer for a barcode, or null when it could not be asked.
-export function fetchOpenFoodFacts(barcode: string): Promise<string | null> {
+// Only the fields the name is taken from are asked for, which keeps the
+// answer to a few hundred bytes.
+export function fetchOpenFoodFacts(barcode: string): Promise<OpenFoodFactsAnswer | null> {
   return new Promise((resolve) => {
     const req = https.request({
       hostname: 'world.openfoodfacts.org',
       port: 443,
-      path: '/api/v0/product/' + encodeURIComponent(barcode) + '.json',
+      path: '/api/v2/product/' + encodeURIComponent(barcode) +
+            '?fields=product_name,product_name_nl,generic_name,generic_name_nl,status',
       method: 'GET',
       timeout: 10000,
       headers: { "User-Agent": "Homey-Picnic-App/1.0" }
     }, (res) => {
-      var body = "";
+      let body = "";
       res.setEncoding('utf8');
       res.on('data', (chunk) => { body += chunk });
-      res.on('end', () => resolve(body));
+      res.on('end', () => resolve({ statusCode: res.statusCode ?? 0, body }));
     });
     req.on('error', () => resolve(null));
     req.on('timeout', () => req.destroy(new Error("Open Food Facts did not answer in time")));
@@ -71,14 +89,20 @@ function addOnce(utils: Utils, productId: string): Promise<string | Error> {
 export async function findProductByBarcode(
   utils: Utils,
   barcode: string,
-  lookup: (barcode: string) => Promise<string | null> = fetchOpenFoodFacts
+  lookup: Lookup = fetchOpenFoodFacts
 ): Promise<string | Error> {
   utils.homey.app.debug("Looking up barcode in Open Food Facts: " + barcode);
 
-  const body = await lookup(barcode);
-  const answer = body === null ? null : readOpenFoodFacts(body);
-  if (answer === null || (!answer.found && !answer.readable)) {
-    utils.homey.app.debug("ERROR looking up barcode " + barcode);
+  const response = await lookup(barcode);
+  const answer = response === null ? null : readOpenFoodFacts(response.body);
+  // Open Food Facts answers an unknown product with a 404 that says so in
+  // its body; any other status that is not a 2xx is a failure to ask
+  const ok = response !== null &&
+             ((response.statusCode >= 200 && response.statusCode < 300) ||
+              (response.statusCode === 404 && answer !== null && !answer.found && answer.readable));
+  if (!ok || answer === null || (!answer.found && !answer.readable)) {
+    utils.homey.app.debug("ERROR looking up barcode " + barcode +
+                          (response === null ? "" : ", Open Food Facts answered " + response.statusCode));
     return new Error('Error looking up barcode');
   }
   if (!answer.found) {
@@ -96,15 +120,21 @@ export async function findProductByBarcode(
   return productId;
 }
 
+export type BarcodeResult = { success: true, productName: string } | { success: false, error: string };
+
 // Looks the barcode up and puts the product in the cart. Answers with the name
-// Picnic gave the product, or with why it did not work.
+// Picnic gave the product, or with why it did not work. Every way in comes
+// through here, so this is where a barcode is checked.
 export async function addProductByBarcode(
   utils: Utils,
   barcode: string,
-  lookup?: (barcode: string) => Promise<string | null>
-): Promise<{ success: true, productName: string } | { success: false, error: string }> {
+  lookup?: Lookup
+): Promise<BarcodeResult> {
   if (!barcode) {
     return { success: false, error: 'No barcode provided' };
+  }
+  if (!isBarcode(barcode)) {
+    return { success: false, error: 'A barcode is 8 to 14 digits' };
   }
 
   const productId = await findProductByBarcode(utils, barcode, lookup);
