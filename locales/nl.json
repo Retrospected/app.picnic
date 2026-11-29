@@ -32,6 +32,8 @@
             "not-found": "Product niet gevonden",
             "phone": {
                 "heading": "Scannen met je telefoon",
+                "expand": "Tik om te tonen hoe",
+                "collapse": "Tik om te verbergen",
                 "intro": "Je telefoon scant de barcode en stuurt die naar Homey, en die zet het product in je mandje. Kent Open Food Facts de barcode niet, of vindt Picnic niets op de naam, dan wordt er niets toegevoegd en zegt je telefoon waarom.",
                 "key": "De telefoon stuurt het geheim hieronder mee met elke barcode. Daarmee kan alleen boodschappen in je mandje worden gezet, verder niets op je Homey. Wie het heeft, kan dat ook, dus houd het bij je eigen telefoons. Nieuw maken laat het oude geheim ophouden te werken.",
                 "secret-label": "Geheim voor je telefoon",
@@ -41,7 +43,7 @@
                 "secret-new-confirm": "Een telefoon die nog het oude geheim stuurt, kan dan geen producten meer toevoegen. Een nieuw geheim maken?",
                 "secret-error": "Het geheim kon niet worden opgehaald:",
                 "address-home": "Thuis, op je eigen wifi, met het IP-adres van je Homey met streepjes geschreven, bijvoorbeeld 192-168-1-20 voor 192.168.1.20. Dit gaat via HTTPS zonder je netwerk te verlaten:",
-                "address-home-http": "Sommige routers weigeren dat adres, omdat de naam naar je eigen netwerk wijst. Dan werkt http://<IP>/api/app/app.picnic/barcode ook, maar gaat het geheim onversleuteld over je wifi.",
+                "address-home-http": "Sommige routers weigeren dat adres, omdat de naam naar je eigen netwerk wijst. Het IP-adres zelf werkt ook, maar dan gaat het geheim onversleuteld over je wifi:",
                 "address-away": "Overal anders, met de cloud-id die tools.developer.homey.app/tools/system toont:",
                 "iphone-heading": "iPhone en iPad: Opdrachten",
                 "iphone-1": "Maak in de app Opdrachten een nieuwe opdracht en voeg \"Scan QR-code of streepjescode\" toe.",

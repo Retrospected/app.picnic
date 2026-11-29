@@ -306,6 +306,9 @@ test('every barcode text the settings page uses is in both languages', () => {
       assert.ok(typeof text === 'string' && text.length > 0, lang + ' misses ' + key);
       // the page runs Angular, which would fill in {{…}} itself
       assert.ok(!text.includes('{{'), lang + ' ' + key + ' contains {{');
+      // Homey puts these in the page as HTML, where <IP> would be an unknown
+      // tag and simply vanish: placeholders like that belong in a <code>
+      assert.ok(!/<[A-Za-z!\/]/.test(text), lang + ' ' + key + ' contains something that reads as a tag');
     }
   }
 });

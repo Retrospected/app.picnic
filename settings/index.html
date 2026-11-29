@@ -24,12 +24,59 @@
       background-color: #d9edf7;
       color: #31708f;
     }
+    /* bootstrap.css makes a summary a plain block, which drops the arrow
+       that says it opens: give it a bar of its own, with an arrow and a hint */
     #barcode-phone {
       margin-top: 15px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
     }
     #barcode-phone summary {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      background-color: #f5f5f5;
+      border-radius: 4px;
       cursor: pointer;
       font-weight: bold;
+      list-style: none;
+      user-select: none;
+    }
+    #barcode-phone summary::-webkit-details-marker {
+      display: none;
+    }
+    #barcode-phone summary::before {
+      content: "\25B8";
+      display: inline-block;
+      transition: transform 0.15s;
+    }
+    #barcode-phone[open] summary::before {
+      transform: rotate(90deg);
+    }
+    #barcode-phone[open] summary {
+      border-bottom: 1px solid #ddd;
+      border-bottom-left-radius: 0;
+      border-bottom-right-radius: 0;
+    }
+    #barcode-phone .summary-hint {
+      margin-left: auto;
+      font-weight: normal;
+      color: #777;
+    }
+    #barcode-phone .summary-hint.when-open,
+    #barcode-phone[open] .summary-hint.when-closed {
+      display: none;
+    }
+    #barcode-phone[open] .summary-hint.when-open {
+      display: inline;
+    }
+    #barcode-phone > :not(summary) {
+      margin-left: 12px;
+      margin-right: 12px;
+    }
+    #barcode-phone > :nth-child(2) {
+      margin-top: 12px;
     }
     #barcode-phone code {
       word-break: break-all;
@@ -106,7 +153,11 @@
           </div>
           <div id="scan-result" style="display:none;"></div>
           <details id="barcode-phone">
-            <summary data-i18n="settings.barcode.phone.heading"></summary>
+            <summary>
+              <span data-i18n="settings.barcode.phone.heading"></span>
+              <small class="summary-hint when-closed" data-i18n="settings.barcode.phone.expand"></small>
+              <small class="summary-hint when-open" data-i18n="settings.barcode.phone.collapse"></small>
+            </summary>
             <p data-i18n="settings.barcode.phone.intro"></p>
             <p data-i18n="settings.barcode.phone.key"></p>
             <div class="form-group">
@@ -118,7 +169,7 @@
               <button id="new-barcode-secret" class="btn btn-default" type="button" data-i18n="settings.barcode.phone.secret-new"></button>
             </div>
             <p><span data-i18n="settings.barcode.phone.address-home"></span><br/><code>https://&lt;IP-with-dashes&gt;.homey.homeylocal.com/api/app/app.picnic/barcode</code></p>
-            <p><small data-i18n="settings.barcode.phone.address-home-http"></small></p>
+            <p><small data-i18n="settings.barcode.phone.address-home-http"></small><br/><code>http://&lt;IP&gt;/api/app/app.picnic/barcode</code></p>
             <p><span data-i18n="settings.barcode.phone.address-away"></span><br/><code>https://&lt;cloud id&gt;.connect.athom.com/api/app/app.picnic/barcode</code></p>
             <p><strong data-i18n="settings.barcode.phone.iphone-heading"></strong></p>
             <ol>
