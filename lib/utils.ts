@@ -6,7 +6,8 @@ import { PICNIC_AGENT, PICNIC_DID } from './picnicheaders'
 import { toError } from './errors'
 import { refusal } from './refusal'
 
-export { UNAUTHORIZED, SECOND_FACTOR_REQUIRED } from './refusal'
+export { UNAUTHORIZED, SECOND_FACTOR_REQUIRED, NOT_LOGGED_IN } from './refusal'
+import { NOT_LOGGED_IN } from './refusal'
 
 export default class Utils extends BaseClass {
   constructor({ homey }: { homey: PicnicHomey }) {
@@ -148,6 +149,12 @@ export default class Utils extends BaseClass {
 
   async searchItem(data: string, callback: (productId: string | Error) => void) {
     this.homey.app.debug("Searching product in the store")
+    // without a session Node refuses the empty header by throwing, which in
+    // an async function would only reject a promise nobody waits on, and the
+    // callback would never be called
+    if (!this.homey.settings.get("x-picnic-auth")) {
+      return callback(new Error(NOT_LOGGED_IN));
+    }
     var options = {
       hostname: this.homey.settings.get("url"),
       port: 443,
@@ -167,27 +174,35 @@ export default class Utils extends BaseClass {
     var body = ""
     var self = this;
 
-    var req = https.request(options, function (res) {
+    var req: ReturnType<typeof https.request>;
+    try {
+      req = https.request(options, function (res) {
 
-      res.setEncoding('utf8');
-      res.on('data', (chunk) => {
-        body += chunk
-      });
+        res.setEncoding('utf8');
+        res.on('data', (chunk) => {
+          body += chunk
+        });
 
-      res.on('end', function () {
-        self.homey.app.debug("Search answered " + res.statusCode + " with " + body.length + " characters")
-        const outcome = parseSearchResponse(body);
-        if (outcome.productId === undefined) {
-          self.homey.app.debug("No product found for '" + data + "': " + outcome.reason)
-          return callback(new Error("Couldn't find item"));
-        }
-        self.homey.app.debug("Found product " + outcome.productId + " for '" + data + "'")
-        return callback(outcome.productId);
+        res.on('end', function () {
+          self.homey.app.debug("Search answered " + res.statusCode + " with " + body.length + " characters")
+          const outcome = parseSearchResponse(body);
+          if (outcome.productId === undefined) {
+            self.homey.app.debug("No product found for '" + data + "': " + outcome.reason)
+            return callback(new Error("Couldn't find item"));
+          }
+          self.homey.app.debug("Found product " + outcome.productId + " for '" + data + "'")
+          return callback(outcome.productId);
+        });
+      }).on('error', (e) => {
+        self.homey.app.debug("ERROR: " + e.message)
+        return callback(new Error("Couldn't find item"));
       });
-    }).on('error', (e) => {
-      self.homey.app.debug("ERROR: " + e.message)
+    } catch (exception) {
+      this.homey.app.debug("ERROR: the search could not be sent: " + toError(exception).message)
       return callback(new Error("Couldn't find item"));
-    });
+    }
+    // a Picnic that stops answering is given up on, rather than waited on forever
+    req.on('timeout', () => req.destroy(new Error("Picnic did not answer the search within " + options.timeout + "ms")));
     req.end();
   }
 
@@ -205,6 +220,12 @@ export default class Utils extends BaseClass {
   }
 
   async addItemToCart(productId: string, callback: (result: string | Error) => void) {
+
+    // see searchItem: without a session the request would throw, here with
+    // the lock taken
+    if (!this.homey.settings.get("x-picnic-auth")) {
+      return callback(new Error(NOT_LOGGED_IN));
+    }
 
     await this.addItemLock();
 
@@ -229,38 +250,47 @@ export default class Utils extends BaseClass {
     }
 
     var body = ""
-    var req = https.request(options, (res) => {
+    var req: ReturnType<typeof https.request>;
+    try {
+      req = https.request(options, (res) => {
 
-      res.setEncoding('utf8');
-      res.on('data', (chunk) => {
-        body += chunk
-      });
+        res.setEncoding('utf8');
+        res.on('data', (chunk) => {
+          body += chunk
+        });
 
-      res.on('end', () => {
+        res.on('end', () => {
+          this.homey.settings.set("additemLock", false)
+          this.homey.app.debug("Received server response")
+
+          const outcome = parseAddProductResponse(body, productId);
+
+          if (outcome["name"] !== undefined) {
+            return callback(outcome["name"]);
+          }
+
+          this.homey.app.debug("Adding the product did not work: " + outcome["error"]
+            + (outcome["code"] ? ", error code " + outcome["code"] : "")
+            + (outcome["reason"] ? ", " + outcome["reason"] : ""))
+          this.homey.app.debug("Raw response: " + body)
+
+          return callback(new Error(outcome["error"]));
+        });
+      }).on('error', (e) => {
+        // the lock is released when a response arrives, so a request that never
+        // gets one has to release it here or every later add product action
+        // waits on a lock nothing will ever open
         this.homey.settings.set("additemLock", false)
-        this.homey.app.debug("Received server response")
-
-        const outcome = parseAddProductResponse(body, productId);
-
-        if (outcome["name"] !== undefined) {
-          return callback(outcome["name"]);
-        }
-
-        this.homey.app.debug("Adding the product did not work: " + outcome["error"]
-          + (outcome["code"] ? ", error code " + outcome["code"] : "")
-          + (outcome["reason"] ? ", " + outcome["reason"] : ""))
-        this.homey.app.debug("Raw response: " + body)
-
-        return callback(new Error(outcome["error"]));
+        this.homey.app.debug("Adding the product failed: " + e.message)
+        callback(new Error("Couldn't add item"));
       });
-    }).on('error', (e) => {
-      // the lock is released when a response arrives, so a request that never
-      // gets one has to release it here or every later add product action
-      // waits on a lock nothing will ever open
+    } catch (exception) {
       this.homey.settings.set("additemLock", false)
-      this.homey.app.debug("Adding the product failed: " + e.message)
-      callback(new Error("Couldn't add item"));
-    });
+      this.homey.app.debug("Adding the product could not be sent: " + toError(exception).message)
+      return callback(new Error("Couldn't add item"));
+    }
+    // destroying it ends in the error handler above, which releases the lock
+    req.on('timeout', () => req.destroy(new Error("Picnic did not answer adding the product within " + options.timeout + "ms")));
     req.write(json_data);
     req.end();
   }
