@@ -118,5 +118,8 @@
   },
   "3.9.0": {
     "en": "Implement product ID parsing from search responses"
+  },
+  "3.10.0": {
+    "en": "Add products to the cart by barcode"
   }
 }
