@@ -127,10 +127,15 @@ Content-Type: application/json
 {"barcode": "5449000000996", "secret": "<secret from the app settings>"}
 ```
 
-It gets back `{"success": true, "productName": "…", "barcode": "…"}`, or
-`{"success": false, "error": "…"}` saying why nothing was added, for instance
-"Not logged in to Picnic". Send the barcode as text: as a number it would lose
-the leading zeros many barcodes start with, and is refused.
+It gets back `{"success": true, "productName": "…", "barcode": "…", "message": "…"}`,
+or `{"success": false, "error": "…", "message": "…"}`. `message` is one line
+in your Homey's language for the phone to show, like
+"✓ Added to your Picnic cart: Kwark" or "✗ Not added: Open Food Facts does not
+know this barcode". A request that is refused (wrong secret, too many scans)
+gets 401 or 429, with that line in `error` instead. The steps below show it
+after every scan, so a scan that added nothing never looks like one that
+worked. Send the barcode as text: as a number it would lose the leading zeros
+many barcodes start with, and is refused.
 
 **The secret** is on the settings page under "Scan with your phone", with a
 button to copy it.
@@ -164,7 +169,12 @@ Make a new shortcut in the Shortcuts app with these actions:
    - Method: **POST**
    - Request Body: **JSON**, with two **Text** fields: `barcode` set to the
      **QR/Barcode** variable, and `secret` set to the secret
-3. **Show Result** with **Contents of URL**, to see what was added (optional)
+3. **Get Dictionary Value**: get the value for `message` in **Contents of URL**
+4. **Get Dictionary Value** again: the value for `error` in **Contents of URL**
+5. **Show Notification**, with both **Dictionary Value** variables next to each
+   other as its text. One is always empty: `message` says what was added or
+   why not, `error` why the request was refused. Use **Show Alert** instead to
+   have it stay on screen until you tap it.
 
 With an Action button, Settings → Action Button → Shortcut runs it from the
 button: hold it, scan, done.
@@ -189,7 +199,20 @@ Eye). These steps have not been tried on a phone yet.
      if (!code) { abort(); }
      setVariable('barcode', code);
      ```
-3. Under Response Handling, choose to show the response.
+   - Scripting, *Run on success*: a popup when it worked, a dialog to tap away
+     when it did not
+     ```js
+     const result = JSON.parse(response.body);
+     if (result.success) { showToast(result.message); } else { showDialog(result.message, 'Picnic'); }
+     ```
+   - Scripting, *Run on failure*: a refused request or a Homey that cannot be
+     reached
+     ```js
+     let text = networkError || 'Homey did not answer';
+     try { text = JSON.parse(response.body).error || text; } catch (e) {}
+     showDialog(text, 'Picnic');
+     ```
+3. Under Response Handling, choose not to show the response: the scripts do.
 
 A shortcut on the home screen then scans and sends in one tap.
 

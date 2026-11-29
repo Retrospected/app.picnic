@@ -103,7 +103,7 @@ test('the settings page adds the product for a barcode', async () => {
   const asked = fakeOpenFoodFacts({ product_name: "Coca-Cola Original" });
   const { homey, added, fired } = fakeHomey({ "Coca-Cola Original": "s100" });
   const result = await api.addProductByBarcode({ homey, body: { barcode: " 5449000000996 " }, query: {} });
-  assert.deepStrictEqual(result, { success: true, productName: "Coca-Cola 1,5 L" });
+  assert.deepStrictEqual(result, { success: true, productName: "Coca-Cola 1,5 L", message: "✓ Added to your Picnic cart: Coca-Cola 1,5 L" });
   assert.deepStrictEqual(added, ["s100"]);
   assert.deepStrictEqual(fired, [], 'only a phone fires the card');
   assert.deepStrictEqual(asked, ["world.openfoodfacts.org/api/v2/product/5449000000996" +
@@ -115,7 +115,7 @@ test('only a barcode sent as text is taken: a number has lost its leading zeros'
   const { homey, added } = fakeHomey({ "Coca-Cola Original": "s100" });
   for (const barcode of [12345678905, { toString: () => "5449000000996" }, ["5449000000996"]]) {
     const result = await api.addProductByBarcode({ homey, body: { barcode }, query: {} });
-    assert.deepStrictEqual(result, { success: false, error: 'No barcode provided' }, JSON.stringify(barcode));
+    assert.deepStrictEqual(result, { success: false, error: 'No barcode provided', message: '✗ Not added: no barcode was sent' }, JSON.stringify(barcode));
   }
   assert.deepStrictEqual(asked, []);
   assert.deepStrictEqual(added, []);
@@ -125,7 +125,7 @@ test('the settings page refuses what is not a barcode before asking anyone', asy
   const asked = fakeOpenFoodFacts({ product_name: "Coca-Cola Original" });
   const { homey } = fakeHomey({});
   const result = await api.addProductByBarcode({ homey, body: { barcode: "12ab" }, query: {} });
-  assert.deepStrictEqual(result, { success: false, error: 'A barcode is 8 to 14 digits' });
+  assert.deepStrictEqual(result, { success: false, error: 'A barcode is 8 to 14 digits', message: '✗ Not added: a barcode is 8 to 14 digits' });
   assert.deepStrictEqual(asked, []);
 });
 
@@ -146,7 +146,7 @@ test('the webhook adds the product, then fires the card saying so, with the barc
   const fromBody = await api.barcodeWebhook({ homey, body: { barcode: "5449000000996", secret }, query: {} });
   const fromQuery = await api.barcodeWebhook({ homey, body: { secret }, query: { barcode: "5449000000996" } });
 
-  assert.deepStrictEqual(fromBody, { success: true, productName: "Coca-Cola 1,5 L", barcode: "5449000000996" });
+  assert.deepStrictEqual(fromBody, { success: true, productName: "Coca-Cola 1,5 L", message: "✓ Added to your Picnic cart: Coca-Cola 1,5 L", barcode: "5449000000996" });
   assert.deepStrictEqual(fromQuery, fromBody);
   assert.deepStrictEqual(events, ['added', 'fired', 'added', 'fired']);
   assert.deepStrictEqual(fired[0], { barcode: "5449000000996", success: true, product: "Coca-Cola 1,5 L" });
@@ -158,7 +158,10 @@ test('a barcode whose product is not added still fires the card, saying it did n
   const { homey, fired, added } = fakeHomey({});
   const secret = await secretOf(homey);
   const result = await api.barcodeWebhook({ homey, body: { barcode: "8710398999999", secret }, query: {} });
-  assert.deepStrictEqual(result, { success: false, error: 'Barcode not found in Open Food Facts' });
+  assert.deepStrictEqual(result, {
+    success: false, error: 'Barcode not found in Open Food Facts',
+    message: '✗ Not added: Open Food Facts does not know this barcode. You can add the product there, in its app'
+  });
   assert.deepStrictEqual(fired, [{ barcode: "8710398999999", success: false, product: "" }]);
   assert.deepStrictEqual(added, []);
 });
@@ -168,7 +171,7 @@ test('the webhook refuses what is not a barcode, and fires nothing for it', asyn
   const { homey, fired } = fakeHomey({});
   const secret = await secretOf(homey);
   const result = await api.barcodeWebhook({ homey, body: { barcode: "drop table", secret }, query: {} });
-  assert.deepStrictEqual(result, { success: false, error: 'A barcode is 8 to 14 digits' });
+  assert.deepStrictEqual(result, { success: false, error: 'A barcode is 8 to 14 digits', message: '✗ Not added: a barcode is 8 to 14 digits' });
   assert.deepStrictEqual(asked, []);
   assert.deepStrictEqual(fired, []);
 });
@@ -188,7 +191,7 @@ test('the webhook without the right secret is refused, and nothing is added, fir
     { body: undefined, query: { barcode: "5449000000996", secret } },
   ]) {
     await assert.rejects(api.barcodeWebhook({ homey, ...request } as any),
-      (err: any) => err.statusCode === 401 && /Unauthorized/.test(err.message));
+      (err: any) => err.statusCode === 401 && /secret is wrong/.test(err.message));
   }
   assert.deepStrictEqual(asked, []);
   assert.deepStrictEqual(fired, []);
@@ -198,7 +201,7 @@ test('the webhook without the right secret is refused, and nothing is added, fir
 
 test('a webhook with no secret made yet refuses everyone', async () => {
   const { homey } = fakeHomey({});
-  await assert.rejects(api.barcodeWebhook({ homey, body: { barcode: "5449000000996", secret: "" }, query: {} }), /Unauthorized/);
+  await assert.rejects(api.barcodeWebhook({ homey, body: { barcode: "5449000000996", secret: "" }, query: {} }), (err: any) => err.statusCode === 401);
 });
 
 test('the secret is not written to the log when the product is added', async () => {
@@ -218,7 +221,7 @@ test('the webhook answers 10 requests per 5 seconds, then refuses until the wind
     assert.strictEqual(((await api.barcodeWebhook(request)) as any).success, false);
   }
   await assert.rejects(api.barcodeWebhook(request),
-    (err: any) => err.statusCode === 429 && /Too many requests/.test(err.message));
+    (err: any) => err.statusCode === 429 && /too many scans/.test(err.message));
   mock.timers.tick(5000);
   assert.strictEqual(((await api.barcodeWebhook(request)) as any).success, false);
 });
@@ -330,4 +333,22 @@ test('every barcode text the settings page uses is in both languages', () => {
       assert.ok(!/<[A-Za-z!\/]/.test(text), lang + ' ' + key + ' contains something that reads as a tag');
     }
   }
+});
+
+test('the message is in Dutch on a Homey set to Dutch, refusals included', async () => {
+  fakeOpenFoodFacts({ product_name: "Coca-Cola Original" });
+  const { homey } = fakeHomey({ "Coca-Cola Original": "s100" });
+  homey.i18n = { getLanguage: () => 'nl' };
+  const secret = await secretOf(homey);
+  const result: any = await api.barcodeWebhook({ homey, body: { barcode: "5449000000996", secret }, query: {} });
+  assert.strictEqual(result.message, "✓ In je Picnic-mandje: Coca-Cola 1,5 L");
+  await assert.rejects(api.barcodeWebhook({ homey, body: { secret: "wrong" }, query: {} }),
+    (err: any) => err.message === "✗ Niet toegevoegd: het geheim klopt niet. Kopieer het opnieuw uit de instellingen van de Picnic-app");
+});
+
+test('a webhook without a barcode answers a message too', async () => {
+  const { homey } = fakeHomey({});
+  const secret = await secretOf(homey);
+  const result: any = await api.barcodeWebhook({ homey, body: { secret }, query: {} });
+  assert.strictEqual(result.message, "✗ Not added: no barcode was sent");
 });

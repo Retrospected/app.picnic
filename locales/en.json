@@ -49,9 +49,13 @@
                 "iphone-1": "Make a new shortcut in the Shortcuts app, and add \"Scan QR or Barcode\".",
                 "iphone-2": "Add \"Get Contents of URL\" with the address above. Under the arrow: Method POST.",
                 "iphone-3": "Request Body: JSON. Add a Text field named barcode with \"QR/Barcode\" as its value, and a Text field named secret with the secret above as its value.",
-                "iphone-4": "Add \"Show Result\" to see what was added. On an iPhone with an Action button, Settings > Action Button > Shortcut runs it from the button.",
+                "iphone-4": "Add \"Get Dictionary Value\" twice on Contents of URL: once for the key message, once for the key error. Then add \"Show Notification\" with both values next to each other as its text; one of the two is always empty. After every scan it says what was added, or why nothing was. Use \"Show Alert\" instead to keep it on screen until you tap it.",
+                "iphone-5": "On an iPhone with an Action button, Settings > Action Button > Shortcut runs it from the button.",
                 "android-heading": "Android: HTTP Shortcuts",
                 "android": "Install the HTTP Shortcuts app and a barcode app (QR Droid, Barcode Scanner or Binary Eye). Add a global Static Variable named barcode. Add a Regular Shortcut: Method POST, the address above, and as body Custom Text of type application/json: {\"barcode\": \"\", \"secret\": \"\"}, with the variable barcode inserted between the first two empty quotes and the secret above pasted between the last two. Under Scripting, Run before execution: const code = scanBarcode(); if (!code) { abort(); } setVariable('barcode', code);",
+                "android-success": "Under Scripting, Run on success, so a scan that added nothing gets a dialog to tap away, and one that worked a short popup:",
+                "android-failure": "And Run on failure, for a refused request or a Homey that cannot be reached:",
+                "android-response": "Under Response Handling, choose not to show the response: the scripts do.",
                 "flow": "Scanning also fires the flow card \"Barcode scanned\", once the product is in your cart or could not be added. Its tokens say whether it worked and which product went in. A flow on that card should not add the product again: it is already in your cart."
             }
         }

@@ -81,6 +81,10 @@
     #barcode-phone code {
       word-break: break-all;
     }
+    #barcode-phone pre code {
+      white-space: pre-wrap;
+      word-break: normal;
+    }
   </style>
 </head>
 <body>
@@ -178,9 +182,18 @@
               <li data-i18n="settings.barcode.phone.iphone-2"></li>
               <li data-i18n="settings.barcode.phone.iphone-3"></li>
               <li data-i18n="settings.barcode.phone.iphone-4"></li>
+              <li data-i18n="settings.barcode.phone.iphone-5"></li>
             </ol>
             <p><strong data-i18n="settings.barcode.phone.android-heading"></strong></p>
             <p data-i18n="settings.barcode.phone.android"></p>
+            <p data-i18n="settings.barcode.phone.android-success"></p>
+            <pre><code>const result = JSON.parse(response.body);
+if (result.success) { showToast(result.message); } else { showDialog(result.message, 'Picnic'); }</code></pre>
+            <p data-i18n="settings.barcode.phone.android-failure"></p>
+            <pre><code>let text = networkError || 'Homey did not answer';
+try { text = JSON.parse(response.body).error || text; } catch (e) {}
+showDialog(text, 'Picnic');</code></pre>
+            <p data-i18n="settings.barcode.phone.android-response"></p>
             <p data-i18n="settings.barcode.phone.flow"></p>
           </details>
         </div>
@@ -336,10 +349,11 @@
               }
 
               if (result && result.success) {
-                showResult('\u2713 ' + Homey.__('settings.barcode.added') + ' ' + result.productName, 'success');
+                // the app words the result, the same way a phone shows it
+                showResult(result.message || ('\u2713 ' + Homey.__('settings.barcode.added') + ' ' + result.productName), 'success');
                 barcodeInput.value = '';
               } else {
-                showResult('\u2717 ' + ((result && result.error) || Homey.__('settings.barcode.not-found')), 'error');
+                showResult((result && result.message) || ('\u2717 ' + ((result && result.error) || Homey.__('settings.barcode.not-found'))), 'error');
               }
             });
           });

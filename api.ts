@@ -1,6 +1,7 @@
 import type { PicnicHomey } from './lib/baseclass';
 import { addProductByBarcode as addByBarcode, isBarcode } from './lib/barcode';
 import { getSecret, newSecret, secretMatches, rateLimiter } from './lib/barcodesecret';
+import { describeResult, describeRefusal, messageLanguage } from './lib/barcodemessage';
 
 // What Homey hands an API handler: the Homey the app runs in, and the request.
 interface ApiRequest {
@@ -43,10 +44,16 @@ function barcodeFrom(value: unknown): string {
   return typeof value === 'string' ? value.trim() : "";
 }
 
+// The language the one-line message about a scan is in: Homey's own.
+function languageOf(homey: PicnicHomey) {
+  return messageLanguage(homey.i18n?.getLanguage?.());
+}
+
 // What the settings page and a phone have in common: the product is looked
 // up and put in the cart. A phone also fires the "Barcode scanned" card once
 // that is done, saying whether it worked; a flow card that cannot be fired
-// does not change what the phone is told.
+// does not change what the phone is told. Either way the answer carries a
+// message: one line saying how it went, to show as it is.
 async function addBarcode(homey: PicnicHomey, barcode: string, fireTrigger: boolean) {
   const result = await addByBarcode(homey.app.utils, barcode);
 
@@ -58,7 +65,7 @@ async function addBarcode(homey: PicnicHomey, barcode: string, fireTrigger: bool
     }
   }
 
-  return result;
+  return { ...result, message: describeResult(result, languageOf(homey)) };
 }
 
 // The barcode field on the settings page.
@@ -97,17 +104,23 @@ const webhookAllowed = rateLimiter(10, 5000);
 // cannot use up what the phone is allowed. A refusal costs nothing beyond the
 // comparison, and a 256-bit secret is not going to be guessed.
 export async function barcodeWebhook({ homey, body, query }: ApiRequest) {
+  // a refusal's message is what Homey answers with as "error", so it is
+  // written for the person holding the phone
   if (!secretMatches(homey.settings, body?.secret)) {
     homey.app.debug("Webhook: Refused a request without the right secret");
-    throw refusal(401, 'Unauthorized: send the secret from the Picnic app settings in the body');
+    throw refusal(401, describeRefusal('wrongSecret', languageOf(homey)));
   }
   if (!webhookAllowed()) {
-    throw refusal(429, 'Too many requests, try again in a few seconds');
+    throw refusal(429, describeRefusal('tooMany', languageOf(homey)));
   }
 
   const barcode = barcodeFrom(body?.barcode ?? query?.barcode);
   if (!barcode) {
-    return { success: false, error: 'No barcode provided. POST with {"barcode": "123456", "secret": "…"}' };
+    return {
+      success: false,
+      error: 'No barcode provided. POST with {"barcode": "123456", "secret": "…"}',
+      message: describeResult({ success: false, error: 'No barcode provided' }, languageOf(homey)),
+    };
   }
 
   homey.app.debug("Webhook: Received barcode: " + barcode);
