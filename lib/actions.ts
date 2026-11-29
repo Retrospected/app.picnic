@@ -1,4 +1,5 @@
 import BaseClass, { type PicnicHomey } from './baseclass';
+import { addProductByBarcode } from './barcode';
 
 // A recipe as the settings page stores it: a name, and what to search for.
 interface Recipe {
@@ -31,6 +32,20 @@ export default class Actions extends BaseClass {
             }
           });
       });
+    });
+
+    this.homey.flow.getActionCard('add_product_barcode').registerRunListener(async (args) => {
+      const barcode = String(args["barcode"] ?? "").trim()
+      this.homey.app.debug("Running action add_product_barcode with args: "+barcode)
+
+      // a card that answers false still counts as done: throwing is what
+      // makes the flow show it failed, and why
+      const result = await addProductByBarcode(this.homey.app.utils, barcode);
+      if (!result.success) {
+        this.homey.app.debug("Adding by barcode did not work: " + result.error)
+        throw new Error(result.error);
+      }
+      return true;
     });
 
     this.homey.flow.getActionCard('add_recipy')

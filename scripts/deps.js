@@ -20,16 +20,20 @@
 // every run, and a laptop on a train would then be unable to start an app
 // whose dependencies are all sitting right there.
 
-const { execFileSync, spawnSync } = require('child_process');
+const { execSync, spawnSync } = require('child_process');
 const path = require('path');
 
 const appPath = path.join(__dirname, '..');
-const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+
+// npm is run through the shell, as one command line. On Windows npm is a
+// batch file (npm.cmd), and Node refuses to start a batch file without a
+// shell (EINVAL, since the fix for CVE-2024-27980). Handing the shell the
+// arguments separately is deprecated, hence whole command lines.
 
 function dependenciesAreInstalled() {
   try {
     // the question the CLI asks, about the development dependencies as well
-    execFileSync(npm, ['ls', '--parseable', '--all'], { cwd: appPath, stdio: 'ignore' });
+    execSync('npm ls --parseable --all', { cwd: appPath, stdio: 'ignore' });
     return true;
   } catch (exception) {
     return false;
@@ -40,7 +44,7 @@ if (dependenciesAreInstalled()) process.exit(0);
 
 console.log('Installing the app dependencies, the Homey CLI needs them to build the app...');
 
-const install = spawnSync(npm, ['install'], { cwd: appPath, stdio: 'inherit' });
+const install = spawnSync('npm install', { cwd: appPath, stdio: 'inherit', shell: true });
 
 if (install.status !== 0) {
   console.error('`npm install` did not finish. The Homey CLI cannot build the app without it.');

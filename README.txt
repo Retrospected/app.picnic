@@ -2,4 +2,6 @@ Add individual items or multiple items based on a recipy to your shopping cart. 
 
 After installing the app, login using your Picnic account via the app settings. Here you can also add your favorite recipies.
 
+You can also add a product by scanning its barcode with your phone. The app settings explain how to set this up with a Shortcut on an iPhone or with the HTTP Shortcuts app on Android.
+
 Note: this app is not officially maintained by Picnic.

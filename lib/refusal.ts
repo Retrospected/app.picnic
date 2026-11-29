@@ -11,6 +11,10 @@ export const UNAUTHORIZED = 'PICNIC_UNAUTHORIZED'
 // holding the phone the code goes to can, so this is told apart from the above.
 export const SECOND_FACTOR_REQUIRED = 'PICNIC_SECOND_FACTOR_REQUIRED'
 
+// What a search or an add to the cart answers when the app has no session
+// with Picnic: shown to whoever scanned, so said in words.
+export const NOT_LOGGED_IN = 'Not logged in to Picnic'
+
 // How Picnic names that refusal in the body of its HTTP 403.
 const PICNIC_SECOND_FACTOR_CODE = 'TWO_FACTOR_AUTHENTICATION_REQUIRED'
 

@@ -81,6 +81,23 @@
     "resetOrderStatus": {
       "method": "GET",
       "path": "/resetorderstatus"
+    },
+    "addProductByBarcode": {
+      "method": "POST",
+      "path": "/addProductByBarcode"
+    },
+    "getBarcodeSecret": {
+      "method": "GET",
+      "path": "/barcodeSecret"
+    },
+    "newBarcodeSecret": {
+      "method": "POST",
+      "path": "/barcodeSecret"
+    },
+    "barcodeWebhook": {
+      "method": "POST",
+      "path": "/barcode",
+      "public": true
     }
   }
 }

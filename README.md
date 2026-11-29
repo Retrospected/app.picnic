@@ -27,6 +27,7 @@ Polling the status of your Picnic account and providing trigger flowcards based 
   - eta date
   - eta begin and eta end of the timeframe the delivery was expected in
   - delivery time, the moment the groceries were actually delivered. Picnic usually drops a finished delivery from its response without saying when it arrived, in which case this is the moment the app noticed
+- A barcode has been scanned, with the barcode, whether its product was added and which product that was as tokens. It fires when a barcode has reached the app's `/barcode` route and the app has tried to add its product, see [Adding products by barcode](#adding-products-by-barcode)
 
 ## Dashboard Widget
 A "Delivery" widget for Homey Dashboards, which shows the one thing a screen on
@@ -88,8 +89,130 @@ what is known about the Picnic calls behind it in
 
 ## Flow Actions
 - Adding a product to your basket based on the name of the product passed as an argument.
+- Adding a product to your basket based on its barcode, see [Adding products by barcode](#adding-products-by-barcode).
 - Adding products based on a recipe as configured via the settings page.
 - Adding products based on a randomly picked recipe.
+
+## Adding products by barcode
+
+Picnic cannot search by barcode, so the app looks the barcode up in
+[Open Food Facts](https://world.openfoodfacts.org) and searches Picnic for that
+product's name. The first result goes into your cart.
+
+- A barcode is 8 to 14 digits; anything else is refused straight away.
+- When Open Food Facts does not know the barcode, or Picnic finds nothing for
+  the name, nothing is added. Searching for the brand instead would let Picnic
+  pick any product of that brand, very likely the wrong one.
+- Each barcode costs one call to Open Food Facts and one search at Picnic.
+
+| Way in | For | When it does not work |
+| --- | --- | --- |
+| **Settings page** | Typing a barcode in; the quickest way to see whether it is found | Says why |
+| **Flow card** "Add product with barcode …" | A barcode from somewhere in a flow | The card fails, and the flow says why |
+| **`/barcode` route** | Scanning with a phone, see below | Answers why |
+
+After the route has tried to add the product, it fires the **Barcode scanned**
+trigger, with `barcode`, `success` and `product` as tokens, so a flow can for
+instance send a notification. Such a flow should not add the product again:
+the route already did.
+
+### Scanning with your phone
+
+The phone sends the barcode and the app's secret to your Homey:
+
+```
+POST <your Homey>/api/app/app.picnic/barcode
+Content-Type: application/json
+
+{"barcode": "5449000000996", "secret": "<secret from the app settings>"}
+```
+
+Every answer has a line for the phone to show, in your Homey's language. The
+steps below show it after each scan:
+
+| Result | Status | Line to show |
+| --- | --- | --- |
+| Added | 200 | `message`: "✓ Added to your Picnic cart: …" |
+| Not added | 200 | `message`: "✗ Not added: Open Food Facts does not know this barcode…" |
+| Refused (wrong secret, too many scans) | 401, 429 | `error`: "✗ Not added: the secret is wrong…" |
+
+The answer also has `success`, `productName` and `error`. Send the barcode as
+text: as a number it loses its leading zeros, and is refused.
+
+**The secret** is on the settings page under "Scan with your phone", with a
+button to copy it.
+
+- It can do nothing but put groceries in the cart. The route is public, so the
+  phone does not need a Homey API key, which could control your whole home.
+- A shortcut you share or export carries the secret with it. "Generate new"
+  replaces the secret and the old one stops working, for when a phone is lost,
+  a shortcut was shared, or the secret went over a network you do not trust.
+  A request without the current secret is refused (401).
+- It goes in the body: Homey does not pass request headers on to the app, and
+  a secret in the URL (`?secret=`) is not accepted, since URLs end up in logs.
+- Phones that have the secret get at most 10 requests per 5 seconds (then
+  429). Requests without it are refused before they count, so they cannot
+  use that up.
+
+**Your Homey** is one of these:
+
+| Where | Address | |
+| --- | --- | --- |
+| At home | `https://<IP with dashes>.homey.homeylocal.com`, e.g. `https://192-168-1-20.homey.homeylocal.com` for 192.168.1.20 | Encrypted, and never leaves your network |
+| At home, fallback | `http://<IP of your Homey>` | For routers that block names pointing into your own network (DNS rebinding protection). The secret goes over your Wi-Fi unencrypted, so on a network you do not trust use the cloud address instead, or generate a new secret afterwards |
+| Anywhere else | `https://<cloud id>.connect.athom.com` | The `cloudId` is on [tools.developer.homey.app/tools/system](https://tools.developer.homey.app/tools/system) |
+
+#### iPhone and iPad: Shortcuts
+
+Make a new shortcut in the Shortcuts app with these actions:
+
+1. **Scan QR or Barcode**
+2. **Get Contents of URL** with the URL above. Under the arrow:
+   - Method: **POST**
+   - Request Body: **JSON**, with two **Text** fields: `barcode` set to the
+     **QR/Barcode** variable, and `secret` set to the secret
+3. **Get Dictionary Value** for `message` in **Contents of URL**, and a second
+   one for `error`
+4. **Show Notification** with both values as its text (one is always empty),
+   or **Show Alert** to keep it on screen until you tap it
+
+With an Action button, Settings → Action Button → Shortcut runs it from the
+button: hold it, scan, done.
+
+#### Android: HTTP Shortcuts
+
+Android has nothing like Shortcuts built in; the free
+[HTTP Shortcuts](https://http-shortcuts.rmy.ch) app does the same, with a
+barcode app next to it for the scanning (QR Droid, Barcode Scanner or Binary
+Eye). These steps have not been tried on a phone yet.
+
+1. Under Global Variables (menu of the main screen), add a **Static Variable**
+   named `barcode`.
+2. Add a **Regular Shortcut**:
+   - Method **POST** and the URL above
+   - Request Body: **Custom Text**, type `application/json`:
+     `{"barcode": "{{barcode}}", "secret": "<secret>"}`, with `{{barcode}}`
+     inserted through the variable button and the secret pasted in
+   - Scripting, *Run before execution*:
+     ```js
+     const code = scanBarcode();
+     if (!code) { abort(); }
+     setVariable('barcode', code);
+     ```
+   - Scripting, *Run on success* (popup when added, dialog when not):
+     ```js
+     const result = JSON.parse(response.body);
+     if (result.success) { showToast(result.message); } else { showDialog(result.message, 'Picnic'); }
+     ```
+   - Scripting, *Run on failure* (refused, or no answer from Homey):
+     ```js
+     let text = networkError || 'Homey did not answer';
+     try { text = JSON.parse(response.body).error || text; } catch (e) {}
+     showDialog(text, 'Picnic');
+     ```
+3. Under Response Handling, choose not to show the response: the scripts do.
+
+A shortcut on the home screen then scans and sends in one tap.
 
 ## Global Tokens
 The following order specific global tokens are available:

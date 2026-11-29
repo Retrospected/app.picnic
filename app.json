@@ -85,10 +85,67 @@
     "resetOrderStatus": {
       "method": "GET",
       "path": "/resetorderstatus"
+    },
+    "addProductByBarcode": {
+      "method": "POST",
+      "path": "/addProductByBarcode"
+    },
+    "getBarcodeSecret": {
+      "method": "GET",
+      "path": "/barcodeSecret"
+    },
+    "newBarcodeSecret": {
+      "method": "POST",
+      "path": "/barcodeSecret"
+    },
+    "barcodeWebhook": {
+      "method": "POST",
+      "path": "/barcode",
+      "public": true
     }
   },
   "flow": {
     "triggers": [
+      {
+        "id": "barcode_webhook",
+        "title": {
+          "en": "Barcode scanned (webhook)",
+          "nl": "Barcode gescand (webhook)"
+        },
+        "hint": {
+          "en": "Triggers when a phone has sent a barcode to the app, once its product has been added to the cart or could not be.",
+          "nl": "Triggert wanneer een telefoon een barcode naar de app heeft gestuurd, zodra het product in het mandje zit of dat niet lukte."
+        },
+        "tokens": [
+          {
+            "name": "barcode",
+            "type": "string",
+            "title": {
+              "en": "Barcode",
+              "nl": "Barcode"
+            },
+            "example": "8710398526717"
+          },
+          {
+            "name": "success",
+            "type": "boolean",
+            "title": {
+              "en": "Added to cart",
+              "nl": "Toegevoegd aan mandje"
+            },
+            "example": true
+          },
+          {
+            "name": "product",
+            "type": "string",
+            "title": {
+              "en": "Product",
+              "nl": "Product"
+            },
+            "example": "Coca-Cola 1,5 L"
+          }
+        ]
+      },
       {
         "id": "delivery_announced",
         "title": {
@@ -363,6 +420,31 @@
             "placeholder": {
               "en": "bananas",
               "nl": "bananen"
+            }
+          }
+        ]
+      },
+      {
+        "id": "add_product_barcode",
+        "title": {
+          "en": "Add product by barcode",
+          "nl": "Voeg product toe via barcode"
+        },
+        "titleFormatted": {
+          "en": "Add product with barcode [[barcode]]",
+          "nl": "Voeg product met barcode [[barcode]] toe"
+        },
+        "hint": {
+          "en": "Looks the barcode up in Open Food Facts and adds the matching product to your Picnic cart",
+          "nl": "Zoekt de barcode op in Open Food Facts en voegt het bijbehorende product toe aan je Picnic-mandje"
+        },
+        "args": [
+          {
+            "name": "barcode",
+            "type": "text",
+            "placeholder": {
+              "en": "8710398526717",
+              "nl": "8710398526717"
             }
           }
         ]
