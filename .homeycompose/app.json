@@ -7,8 +7,8 @@
     "en": "Picnic"
   },
   "description": {
-    "en": "Your groceries, always one step ahead",
-    "nl": "Je boodschappen, altijd een stap vooruit"
+    "en": "Your home's grocery companion",
+    "nl": "De boodschappenhulp van je huis"
   },
   "category": [
     "internet"
@@ -41,6 +41,9 @@
     "developers": [
       {
         "name": "🇳🇱 Sander Maas"
+      },
+      {
+        "name": "🇳🇱 Richard van Laak"
       },
       {
         "name": "🇳🇱 Paul Vermeulen"
