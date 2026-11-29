@@ -36,12 +36,11 @@ export async function resetOrderStatus({ homey, query }: ApiRequest) {
   return "OK";
 }
 
-// A barcode as it came with a request. Only a string or a number is one: an
-// object would otherwise become "[object Object]".
+// A barcode as it came with a request. Only a string is one: a number has
+// lost the leading zeros many barcodes start with, and an object would
+// become "[object Object]".
 function barcodeFrom(value: unknown): string {
-  if (typeof value === 'string') return value.trim();
-  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
-  return "";
+  return typeof value === 'string' ? value.trim() : "";
 }
 
 // What the settings page and a phone have in common: the product is looked
@@ -90,15 +89,20 @@ function refusal(statusCode: number, message: string) {
 const webhookAllowed = rateLimiter(10, 5000);
 
 // For a phone: a public route, so it needs no Homey API key, guarded by the
-// app's own secret instead. Takes the barcode and the secret from the body or
-// the query. Never log the secret, nor the body it came in.
+// app's own secret instead. The secret is only taken from the body: a URL
+// ends up in proxy and router logs far more easily. The barcode may come in
+// the query as well. Never log the secret, nor the body it came in.
+//
+// The secret is checked before the rate limit, so that requests without it
+// cannot use up what the phone is allowed. A refusal costs nothing beyond the
+// comparison, and a 256-bit secret is not going to be guessed.
 export async function barcodeWebhook({ homey, body, query }: ApiRequest) {
+  if (!secretMatches(homey.settings, body?.secret)) {
+    homey.app.debug("Webhook: Refused a request without the right secret");
+    throw refusal(401, 'Unauthorized: send the secret from the Picnic app settings in the body');
+  }
   if (!webhookAllowed()) {
     throw refusal(429, 'Too many requests, try again in a few seconds');
-  }
-  if (!secretMatches(homey.settings, body?.secret ?? query?.secret)) {
-    homey.app.debug("Webhook: Refused a request without the right secret");
-    throw refusal(401, 'Unauthorized: send the secret from the Picnic app settings');
   }
 
   const barcode = barcodeFrom(body?.barcode ?? query?.barcode);

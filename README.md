@@ -128,27 +128,31 @@ Content-Type: application/json
 ```
 
 It gets back `{"success": true, "productName": "…", "barcode": "…"}`, or
-`{"success": false, "error": "…"}` saying why nothing was added.
+`{"success": false, "error": "…"}` saying why nothing was added, for instance
+"Not logged in to Picnic". Send the barcode as text: as a number it would lose
+the leading zeros many barcodes start with, and is refused.
 
 **The secret** is on the settings page under "Scan with your phone", with a
 button to copy it.
 
 - It can do nothing but put groceries in the cart. The route is public, so the
   phone does not need a Homey API key, which could control your whole home.
-- "Generate new" replaces it and the old one stops working, for when a phone
-  is lost or the shortcut was shared. A request without the current secret is
-  refused (401).
-- It goes in the body: Homey does not pass request headers on to the app.
-  `?secret=` in the query works too, but a URL ends up in logs more easily.
-- The route answers at most 10 requests per 5 seconds (then 429), since the
-  cloud address can be reached from anywhere.
+- A shortcut you share or export carries the secret with it. "Generate new"
+  replaces the secret and the old one stops working, for when a phone is lost,
+  a shortcut was shared, or the secret went over a network you do not trust.
+  A request without the current secret is refused (401).
+- It goes in the body: Homey does not pass request headers on to the app, and
+  a secret in the URL (`?secret=`) is not accepted, since URLs end up in logs.
+- Phones that have the secret get at most 10 requests per 5 seconds (then
+  429). Requests without it are refused before they count, so they cannot
+  use that up.
 
 **Your Homey** is one of these:
 
 | Where | Address | |
 | --- | --- | --- |
 | At home | `https://<IP with dashes>.homey.homeylocal.com`, e.g. `https://192-168-1-20.homey.homeylocal.com` for 192.168.1.20 | Encrypted, and never leaves your network |
-| At home, fallback | `http://<IP of your Homey>` | For routers that block names pointing into your own network (DNS rebinding protection). The secret goes over your Wi-Fi unencrypted |
+| At home, fallback | `http://<IP of your Homey>` | For routers that block names pointing into your own network (DNS rebinding protection). The secret goes over your Wi-Fi unencrypted, so on a network you do not trust use the cloud address instead, or generate a new secret afterwards |
 | Anywhere else | `https://<cloud id>.connect.athom.com` | The `cloudId` is on [tools.developer.homey.app/tools/system](https://tools.developer.homey.app/tools/system) |
 
 #### iPhone and iPad: Shortcuts

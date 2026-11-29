@@ -163,6 +163,7 @@
             <div class="form-group">
               <label for="barcode-secret" data-i18n="settings.barcode.phone.secret-label"></label>
               <input class="form-control" id="barcode-secret" type="text" readonly />
+              <p id="barcode-secret-error" class="text-danger" style="display:none;"></p>
             </div>
             <div class="form-group">
               <button id="copy-barcode-secret" class="btn btn-default" type="button" data-i18n="settings.barcode.phone.secret-copy"></button>
@@ -299,6 +300,11 @@
           var addBarcodeBtn = document.getElementById('add-barcode');
           var scanResult = document.getElementById('scan-result');
 
+          // what Homey.api hands back when a call fails: an Error, or a string
+          function errorText(err) {
+            return (err && err.message) || String(err);
+          }
+
           function showResult(message, type) {
             scanResult.style.display = 'block';
             scanResult.className = type;
@@ -325,7 +331,7 @@
               addBarcodeBtn.disabled = false;
 
               if (err) {
-                showResult(Homey.__('settings.barcode.error') + ' ' + err, 'error');
+                showResult(Homey.__('settings.barcode.error') + ' ' + errorText(err), 'error');
                 return;
               }
 
@@ -343,17 +349,25 @@
           var copySecretBtn = document.getElementById('copy-barcode-secret');
           var newSecretBtn = document.getElementById('new-barcode-secret');
 
+          var secretError = document.getElementById('barcode-secret-error');
+
+          // a secret that could not be fetched leaves the field empty, so
+          // Copy never copies an error message as if it were the secret
           function showSecret(err, result) {
             if (err || !result || !result.secret) {
-              secretInput.value = Homey.__('settings.barcode.phone.secret-error') + ' ' + (err || '');
+              secretInput.value = '';
+              secretError.textContent = Homey.__('settings.barcode.phone.secret-error') + (err ? ' ' + errorText(err) : '');
+              secretError.style.display = 'block';
               return;
             }
+            secretError.style.display = 'none';
             secretInput.value = result.secret;
           }
 
           Homey.api('GET', '/barcodeSecret', null, showSecret);
 
           copySecretBtn.addEventListener('click', function() {
+            if (!secretInput.value) return;
             secretInput.focus();
             secretInput.select();
             function copied() {

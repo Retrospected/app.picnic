@@ -53,11 +53,12 @@ function fakeHomey(found: Record<string, string>) {
     registerRunListener(fn: any) { listeners[id] = fn; return this; },
     getArgument() { return { registerAutocompleteListener() {} }; }
   });
+  const settings = {
+    get: (key: string) => key in stored ? stored[key] : [],
+    set: (key: string, value: any) => { stored[key] = value; }
+  };
   const homey: any = {
-    settings: {
-      get: (key: string) => key in stored ? stored[key] : [],
-      set: (key: string, value: any) => { stored[key] = value; }
-    },
+    settings,
     flow: { getActionCard: card },
     app: {
       debug(message: string) { logged.push(message); },
@@ -67,7 +68,7 @@ function fakeHomey(found: Record<string, string>) {
         return true;
       },
       utils: {
-        homey: { app: { debug(message: string) { logged.push(message); } } },
+        homey: { settings, app: { debug(message: string) { logged.push(message); } } },
         searchItem(term: string, cb: (r: string | Error) => void) {
           cb(found[term] !== undefined ? found[term] : new Error("Couldn't find item"));
         },
@@ -109,15 +110,15 @@ test('the settings page adds the product for a barcode', async () => {
     "?fields=product_name,product_name_nl,generic_name,generic_name_nl,status"]);
 });
 
-test('a barcode sent as a number is taken, one sent as an object is not', async () => {
-  fakeOpenFoodFacts({ product_name: "Coca-Cola Original" });
+test('only a barcode sent as text is taken: a number has lost its leading zeros', async () => {
+  const asked = fakeOpenFoodFacts({ product_name: "Coca-Cola Original" });
   const { homey, added } = fakeHomey({ "Coca-Cola Original": "s100" });
-  const asNumber: any = await api.addProductByBarcode({ homey, body: { barcode: 5449000000996 }, query: {} });
-  assert.strictEqual(asNumber.success, true);
-
-  const asObject = await api.addProductByBarcode({ homey, body: { barcode: { toString: () => "5449000000996" } }, query: {} });
-  assert.deepStrictEqual(asObject, { success: false, error: 'No barcode provided' });
-  assert.deepStrictEqual(added, ["s100"]);
+  for (const barcode of [12345678905, { toString: () => "5449000000996" }, ["5449000000996"]]) {
+    const result = await api.addProductByBarcode({ homey, body: { barcode }, query: {} });
+    assert.deepStrictEqual(result, { success: false, error: 'No barcode provided' }, JSON.stringify(barcode));
+  }
+  assert.deepStrictEqual(asked, []);
+  assert.deepStrictEqual(added, []);
 });
 
 test('the settings page refuses what is not a barcode before asking anyone', async () => {
@@ -137,13 +138,13 @@ test('the secret is made once, and a new one ends the old one', async () => {
   assert.strictEqual(stored.barcodeWebhookSecret, fresh);
 });
 
-test('the webhook adds the product, then fires the card saying so, from the body or the query', async () => {
+test('the webhook adds the product, then fires the card saying so, with the barcode in the body or the query', async () => {
   fakeOpenFoodFacts({ product_name: "Coca-Cola Original" });
   const { homey, events, fired, added } = fakeHomey({ "Coca-Cola Original": "s100" });
   const secret = await secretOf(homey);
 
   const fromBody = await api.barcodeWebhook({ homey, body: { barcode: "5449000000996", secret }, query: {} });
-  const fromQuery = await api.barcodeWebhook({ homey, body: undefined, query: { barcode: "5449000000996", secret } });
+  const fromQuery = await api.barcodeWebhook({ homey, body: { secret }, query: { barcode: "5449000000996" } });
 
   assert.deepStrictEqual(fromBody, { success: true, productName: "Coca-Cola 1,5 L", barcode: "5449000000996" });
   assert.deepStrictEqual(fromQuery, fromBody);
@@ -183,6 +184,8 @@ test('the webhook without the right secret is refused, and nothing is added, fir
     { body: { barcode: "5449000000996", secret: wrong }, query: {} },
     { body: { barcode: "5449000000996", secret: { secret } }, query: {} },
     { body: undefined, query: { barcode: "5449000000996", secret: wrong } },
+    // the right secret, but in the URL, where logs keep it
+    { body: undefined, query: { barcode: "5449000000996", secret } },
   ]) {
     await assert.rejects(api.barcodeWebhook({ homey, ...request } as any),
       (err: any) => err.statusCode === 401 && /Unauthorized/.test(err.message));
@@ -218,6 +221,18 @@ test('the webhook answers 10 requests per 5 seconds, then refuses until the wind
     (err: any) => err.statusCode === 429 && /Too many requests/.test(err.message));
   mock.timers.tick(5000);
   assert.strictEqual(((await api.barcodeWebhook(request)) as any).success, false);
+});
+
+test('requests without the secret do not use up what the phone is allowed', async () => {
+  const { homey } = fakeHomey({});
+  const secret = await secretOf(homey);
+  for (let i = 0; i < 50; i++) {
+    await assert.rejects(api.barcodeWebhook({ homey, body: { secret: "wrong" }, query: {} }),
+      (err: any) => err.statusCode === 401);
+  }
+  const result: any = await api.barcodeWebhook({ homey, body: { secret }, query: {} });
+  assert.strictEqual(result.success, false);
+  assert.match(result.error, /No barcode provided/);
 });
 
 test('a flow card that cannot be fired does not change what the phone is told', async () => {
@@ -277,9 +292,13 @@ test('app.json declares the card, the trigger and the API routes, and app.ts reg
   }
   const composeTrigger = JSON.parse(fs.readFileSync(path.join(root, '.homeycompose', 'flow', 'triggers', 'barcode_webhook.json'), 'utf8'));
   assert.deepStrictEqual(trigger, composeTrigger);
+  const action = app.flow.actions.find((c: any) => c.id === 'add_product_barcode');
+  const composeAction = JSON.parse(fs.readFileSync(path.join(root, '.homeycompose', 'flow', 'actions', 'add_product_barcode.json'), 'utf8'));
+  assert.deepStrictEqual(action, composeAction);
 
+  // app.ts needs Homey to run, so only what it registers is checked
   const source = fs.readFileSync(path.join(root, 'app.ts'), 'utf8');
-  assert.match(source, /this\._barcodeWebhookTrigger = this\._triggerCard\('barcode_webhook'\)/);
+  assert.match(source, /_triggerCard\(\s*['"]barcode_webhook['"]/);
 });
 
 test('English and Dutch have the same barcode texts', () => {
