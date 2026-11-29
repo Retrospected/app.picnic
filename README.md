@@ -95,34 +95,30 @@ what is known about the Picnic calls behind it in
 
 ## Adding products by barcode
 
-Picnic has no way to search by barcode, so the app asks
-[Open Food Facts](https://world.openfoodfacts.org) what the barcode (EAN) is,
-and searches Picnic for that product's name. The first product Picnic returns
-goes into your cart. When Open Food Facts does not know the barcode, or Picnic
-finds nothing for the name, the barcode fails and nothing is added: searching
-for the brand instead would let Picnic pick any product of that brand, which is
-very likely the wrong one. Each barcode costs one call to Open Food Facts and
-one search at Picnic.
+Picnic cannot search by barcode, so the app looks the barcode up in
+[Open Food Facts](https://world.openfoodfacts.org) and searches Picnic for that
+product's name. The first result goes into your cart.
 
-There are three ways in:
+- A barcode is 8 to 14 digits; anything else is refused straight away.
+- When Open Food Facts does not know the barcode, or Picnic finds nothing for
+  the name, nothing is added. Searching for the brand instead would let Picnic
+  pick any product of that brand, very likely the wrong one.
+- Each barcode costs one call to Open Food Facts and one search at Picnic.
 
-- **The settings page** has a field to type a barcode in, which is also the
-  quickest way to see whether a barcode is found at all.
-- **The flow card** "Add product with barcode …" takes the barcode as
-  an argument, for a barcode that comes from somewhere in a flow. When the
-  product cannot be added, the card fails and the flow says why.
-- **The `/barcode` route** is for scanning with a phone. It adds the product to
-  your cart, answers with what it added, and then fires the "Barcode scanned"
-  trigger, with whether it worked and what went in, so a flow can do something
-  else with it, like sending a notification. A flow on that trigger should not
-  add the product again: the route already did.
+| Way in | For | When it does not work |
+| --- | --- | --- |
+| **Settings page** | Typing a barcode in; the quickest way to see whether it is found | Says why |
+| **Flow card** "Add product with barcode …" | A barcode from somewhere in a flow | The card fails, and the flow says why |
+| **`/barcode` route** | Scanning with a phone, see below | Answers why |
 
-A barcode is 8 to 14 digits; anything else is refused before Open Food Facts
-is asked.
+After the route has tried to add the product, it fires the **Barcode scanned**
+trigger, with `barcode`, `success` and `product` as tokens, so a flow can for
+instance send a notification. Such a flow should not add the product again:
+the route already did.
 
 ### Scanning with your phone
 
-The phone scans the barcode and sends it to your Homey, with the app's secret:
+The phone sends the barcode and the app's secret to your Homey:
 
 ```
 POST <your Homey>/api/app/app.picnic/barcode
@@ -131,75 +127,67 @@ Content-Type: application/json
 {"barcode": "5449000000996", "secret": "<secret from the app settings>"}
 ```
 
-and gets back `{"success": true, "productName": "…", "barcode": "…"}`, or
-`{"success": false, "error": "…"}` saying why it was not added.
+It gets back `{"success": true, "productName": "…", "barcode": "…"}`, or
+`{"success": false, "error": "…"}` saying why nothing was added.
 
-**The secret** is on the app's settings page, under "Scan with your phone",
-with a button to copy it. The app makes it the first time the page is opened.
-The route is public, so the phone needs no Homey API key, which would be able
-to control your whole home; the secret can do nothing but put groceries in the
-cart. A request without it, or with an old one, is refused. "Generate new"
-makes a new secret and the old one stops working, for when a phone is lost or
-the shortcut was shared. Homey does not pass request headers on to the app, so
-the secret goes in the body rather than in an `Authorization` header (`?secret=`
-in the query works too, but a URL is more likely to end up in a log). The route
-answers at most 10 requests per 5 seconds, since the cloud address can be
-reached from anywhere.
+**The secret** is on the settings page under "Scan with your phone", with a
+button to copy it.
 
-**Your Homey** at home, on your own Wi-Fi, is
-`https://<IP address with dashes>.homey.homeylocal.com`, for example
-`https://192-168-1-20.homey.homeylocal.com` for a Homey at 192.168.1.20. That
-name points at the IP address in it and Homey has a certificate for it, so the
-request is encrypted and still never leaves your network. Some routers refuse
-names that point into your own network (DNS rebinding protection); then
-`http://<IP address of your Homey>` works as well, but the secret goes over
-your Wi-Fi unencrypted. To scan anywhere else, use
-`https://<cloud id>.connect.athom.com`, with the `cloudId` that
-[tools.developer.homey.app/tools/system](https://tools.developer.homey.app/tools/system)
-shows for your Homey.
+- It can do nothing but put groceries in the cart. The route is public, so the
+  phone does not need a Homey API key, which could control your whole home.
+- "Generate new" replaces it and the old one stops working, for when a phone
+  is lost or the shortcut was shared. A request without the current secret is
+  refused (401).
+- It goes in the body: Homey does not pass request headers on to the app.
+  `?secret=` in the query works too, but a URL ends up in logs more easily.
+- The route answers at most 10 requests per 5 seconds (then 429), since the
+  cloud address can be reached from anywhere.
+
+**Your Homey** is one of these:
+
+| Where | Address | |
+| --- | --- | --- |
+| At home | `https://<IP with dashes>.homey.homeylocal.com`, e.g. `https://192-168-1-20.homey.homeylocal.com` for 192.168.1.20 | Encrypted, and never leaves your network |
+| At home, fallback | `http://<IP of your Homey>` | For routers that block names pointing into your own network (DNS rebinding protection). The secret goes over your Wi-Fi unencrypted |
+| Anywhere else | `https://<cloud id>.connect.athom.com` | The `cloudId` is on [tools.developer.homey.app/tools/system](https://tools.developer.homey.app/tools/system) |
 
 #### iPhone and iPad: Shortcuts
 
-In the Shortcuts app, make a new shortcut with these actions, in this order:
+Make a new shortcut in the Shortcuts app with these actions:
 
 1. **Scan QR or Barcode**
-2. **Get Contents of URL**, with the URL above, and under the arrow:
+2. **Get Contents of URL** with the URL above. Under the arrow:
    - Method: **POST**
-   - Request Body: **JSON**, with a **Text** field named `barcode`, and as its
-     value the **QR/Barcode** variable from the first action, and a **Text**
-     field named `secret` with the secret from the app settings
-3. **Show Result**, with the **Contents of URL** of the second action, to see
-   what was added. Leave it out if you do not want to see anything.
+   - Request Body: **JSON**, with two **Text** fields: `barcode` set to the
+     **QR/Barcode** variable, and `secret` set to the secret
+3. **Show Result** with **Contents of URL**, to see what was added (optional)
 
-On an iPhone with an Action button, Settings → Action Button → Shortcut
-runs it from the button: hold it, scan, done.
+With an Action button, Settings → Action Button → Shortcut runs it from the
+button: hold it, scan, done.
 
 #### Android: HTTP Shortcuts
 
-Android has nothing like Shortcuts built in. The free
-[HTTP Shortcuts](https://http-shortcuts.rmy.ch) app does the same. It leaves
-the scanning to a barcode app, so install QR Droid, Barcode Scanner or Binary
-Eye next to it.
+Android has nothing like Shortcuts built in; the free
+[HTTP Shortcuts](https://http-shortcuts.rmy.ch) app does the same, with a
+barcode app next to it for the scanning (QR Droid, Barcode Scanner or Binary
+Eye). These steps have not been tried on a phone yet.
 
-1. Under Global Variables, in the menu of the main screen, add a **Static
-   Variable** named `barcode`.
-2. Add a **Regular Shortcut** with:
+1. Under Global Variables (menu of the main screen), add a **Static Variable**
+   named `barcode`.
+2. Add a **Regular Shortcut**:
    - Method **POST** and the URL above
-   - Request Body: **Custom Text**, content type `application/json`, and
-     `{"barcode": "{{barcode}}", "secret": "<secret>"}` as the text, with
-     `{{barcode}}` inserted through the variable button and the secret from
-     the app settings pasted in place of `<secret>`
-   - Under Scripting, *Run before execution*:
+   - Request Body: **Custom Text**, type `application/json`:
+     `{"barcode": "{{barcode}}", "secret": "<secret>"}`, with `{{barcode}}`
+     inserted through the variable button and the secret pasted in
+   - Scripting, *Run before execution*:
      ```js
      const code = scanBarcode();
      if (!code) { abort(); }
      setVariable('barcode', code);
      ```
-3. Under Response Handling, choose to show the response, to see what was
-   added.
+3. Under Response Handling, choose to show the response.
 
-A shortcut on the home screen then scans and sends in one tap. These Android
-steps have not been tried on a phone yet.
+A shortcut on the home screen then scans and sends in one tap.
 
 ## Global Tokens
 The following order specific global tokens are available:
