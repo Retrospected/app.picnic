@@ -121,5 +121,8 @@
   },
   "3.10.0": {
     "en": "Add products to the cart by barcode"
+  },
+  "3.10.1": {
+    "en": "Restore the app description and contributors"
   }
 }
