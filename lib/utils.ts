@@ -164,10 +164,6 @@ export default class Utils extends BaseClass {
     }
     this.homey.app.debug("* Searching items to cart")
     this.homey.app.debug("Searching " + options["path"])
-    this.homey.app.debug("With request headers:")
-    for (const [key, value] of Object.entries(options.headers)) {
-      this.homey.app.debug(`${key}: ${value}`);
-    }
     var body = ""
     var self = this;
 
