@@ -27,6 +27,7 @@ Polling the status of your Picnic account and providing trigger flowcards based 
   - eta date
   - eta begin and eta end of the timeframe the delivery was expected in
   - delivery time, the moment the groceries were actually delivered. Picnic usually drops a finished delivery from its response without saying when it arrived, in which case this is the moment the app noticed
+- A barcode has been scanned, with the barcode as token. It fires when a barcode reaches the app's `/barcode` route, see [Adding products by barcode](#adding-products-by-barcode)
 
 ## Dashboard Widget
 A "Delivery" widget for Homey Dashboards, which shows the one thing a screen on
@@ -88,8 +89,103 @@ what is known about the Picnic calls behind it in
 
 ## Flow Actions
 - Adding a product to your basket based on the name of the product passed as an argument.
+- Adding a product to your basket based on its barcode, see [Adding products by barcode](#adding-products-by-barcode).
 - Adding products based on a recipe as configured via the settings page.
 - Adding products based on a randomly picked recipe.
+
+## Adding products by barcode
+
+Picnic has no way to search by barcode, so the app asks
+[Open Food Facts](https://world.openfoodfacts.org) what the barcode (EAN) is,
+and searches Picnic for that product's name. The first product Picnic returns
+goes into your cart. When Open Food Facts does not know the barcode, or Picnic
+finds nothing for the name, the barcode fails and nothing is added: searching
+for the brand instead would let Picnic pick any product of that brand, which is
+very likely the wrong one. Each barcode costs one call to Open Food Facts and
+one search at Picnic.
+
+There are three ways in:
+
+- **The settings page** has a field to type a barcode in, which is also the
+  quickest way to see whether a barcode is found at all.
+- **The flow card** "Add product with barcode … to cart" takes the barcode as
+  an argument, for a barcode that comes from somewhere in a flow.
+- **The `/barcode` route** is for scanning with a phone. It adds the product to
+  your cart, answers with what it added, and fires the "Barcode scanned" trigger
+  as well, so a flow can do something else with it, like sending a
+  notification. A flow on that trigger should not add the product again: the
+  route already did.
+
+### Scanning with your phone
+
+The phone scans the barcode and sends it to your Homey:
+
+```
+POST <your Homey>/api/app/app.picnic/barcode
+Authorization: Bearer <API key>
+Content-Type: application/json
+
+{"barcode": "5449000000996"}
+```
+
+and gets back `{"success": true, "productName": "…", "barcode": "…"}`, or
+`{"success": false, "error": "…"}` saying why it was not added.
+
+**The API key** is made in the Homey app, under Settings → API Keys. The
+route is not public, so a request without a key, or with a key that lacks
+the rights, is refused with `403 Missing Scopes`. A key with every right ticked
+works. The key can control your whole Homey and ends up on your phone, so keep
+the shortcut to yourself, and delete the key in the Homey app once you no
+longer use it.
+
+**Your Homey** is `http://<IP address of your Homey>` at home, on your own
+Wi-Fi. To scan anywhere else, use `https://<cloud id>.connect.athom.com`, with
+the `cloudId` that [tools.developer.homey.app/tools/system](https://tools.developer.homey.app/tools/system)
+shows for your Homey.
+
+#### iPhone and iPad: Shortcuts
+
+In the Shortcuts app, make a new shortcut with these actions, in this order:
+
+1. **Scan QR or Barcode**
+2. **Get Contents of URL**, with the URL above, and under the arrow:
+   - Method: **POST**
+   - Headers: add `Authorization` with the value `Bearer ` followed by your
+     API key
+   - Request Body: **JSON**, with a **Text** field named `barcode`, and as its
+     value the **QR/Barcode** variable from the first action
+3. **Show Result**, with the **Contents of URL** of the second action, to see
+   what was added. Leave it out if you do not want to see anything.
+
+On an iPhone with an Action button, Settings → Action Button → Shortcut
+runs it from the button: hold it, scan, done.
+
+#### Android: HTTP Shortcuts
+
+Android has nothing like Shortcuts built in. The free
+[HTTP Shortcuts](https://http-shortcuts.rmy.ch) app does the same. It leaves
+the scanning to a barcode app, so install QR Droid, Barcode Scanner or Binary
+Eye next to it.
+
+1. Under Global Variables, in the menu of the main screen, add a **Static
+   Variable** named `barcode`.
+2. Add a **Regular Shortcut** with:
+   - Method **POST** and the URL above
+   - Request Headers: `Authorization` with `Bearer ` and your API key
+   - Request Body: **Custom Text**, content type `application/json`, and
+     `{"barcode": "{{barcode}}"}` as the text, with `{{barcode}}` inserted
+     through the variable button
+   - Under Scripting, *Run before execution*:
+     ```js
+     const code = scanBarcode();
+     if (!code) { abort(); }
+     setVariable('barcode', code);
+     ```
+3. Under Response Handling, choose to show the response, to see what was
+   added.
+
+A shortcut on the home screen then scans and sends in one tap. These Android
+steps have not been tried on a phone yet.
 
 ## Global Tokens
 The following order specific global tokens are available:

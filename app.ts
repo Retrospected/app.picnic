@@ -114,6 +114,7 @@ class Picnic extends Homey.App {
   declare _groceriesDelivered: Homey.FlowCardTrigger;
   declare _deliveryAnnouncedTriggerBeginTime: Homey.FlowCardTrigger;
   declare _deliveryAnnouncedTriggerEndTime: Homey.FlowCardTrigger;
+  declare _barcodeWebhookTrigger: Homey.FlowCardTrigger;
 
   declare _problems: Record<string, string | null | undefined> | undefined;
   declare _crashLogged: WeakSet<object> | undefined;
@@ -290,6 +291,15 @@ class Picnic extends Homey.App {
     this._deliveryAnnouncedTriggerBeginTime = this._triggerCard('delivery_announced_begin_time');
 
     this._deliveryAnnouncedTriggerEndTime = this._triggerCard('delivery_announced_end_time');
+
+    this._barcodeWebhookTrigger = this._triggerCard('barcode_webhook');
+  }
+
+  // Fires the "barcode scanned" card for a barcode that came in via the webhook.
+  async triggerBarcodeWebhook(barcode: string) {
+    this.debug("Triggering barcode webhook with: " + barcode);
+    await this._barcodeWebhookTrigger.trigger({ barcode: barcode });
+    return true;
   }
 
   // The SDK's types have registerRunListener insist on a listener and answer

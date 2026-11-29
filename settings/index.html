@@ -6,7 +6,35 @@
   <script type="text/javascript" src="angular.js"></script>
   <script type="text/javascript" src="smart-table.min.js"></script>
   <script type="text/javascript" src="recipeController.js"></script>
-
+  <style>
+    #scan-result {
+      margin-top: 10px;
+      padding: 10px;
+      border-radius: 4px;
+    }
+    #scan-result.success {
+      background-color: #dff0d8;
+      color: #3c763d;
+    }
+    #scan-result.error {
+      background-color: #f2dede;
+      color: #a94442;
+    }
+    #scan-result.info {
+      background-color: #d9edf7;
+      color: #31708f;
+    }
+    #barcode-phone {
+      margin-top: 15px;
+    }
+    #barcode-phone summary {
+      cursor: pointer;
+      font-weight: bold;
+    }
+    #barcode-phone code {
+      word-break: break-all;
+    }
+  </style>
 </head>
 <body>
   <p data-i18n="settings.subtitle"/>
@@ -59,6 +87,41 @@
           </form>
           <button id="reset-order-status" class="right">Reset <var style="font-style:normal;" data-i18n="settings.order-status-button"></button>
           <button id="save" class="right"><var style="font-style:normal;" data-i18n="settings.save-button"></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <div class="panel panel-default">
+        <div class="panel-heading" data-i18n="settings.barcode.heading"></div>
+        <div class="panel-body">
+          <p data-i18n="settings.barcode.info"></p>
+          <p><small data-i18n="settings.barcode.tip"></small></p>
+          <div class="form-group">
+            <label for="barcode-input" data-i18n="settings.barcode.label"></label>
+            <input class="form-control" id="barcode-input" type="text" placeholder="5449000000996" pattern="[0-9]*" inputmode="numeric" />
+          </div>
+          <div class="form-group">
+            <button id="add-barcode" class="btn btn-primary" type="button" data-i18n="settings.barcode.add-button"></button>
+          </div>
+          <div id="scan-result" style="display:none;"></div>
+          <details id="barcode-phone">
+            <summary data-i18n="settings.barcode.phone.heading"></summary>
+            <p data-i18n="settings.barcode.phone.intro"></p>
+            <p data-i18n="settings.barcode.phone.key"></p>
+            <p><span data-i18n="settings.barcode.phone.address-home"></span><br/><code>http://&lt;IP&gt;/api/app/app.picnic/barcode</code></p>
+            <p><span data-i18n="settings.barcode.phone.address-away"></span><br/><code>https://&lt;cloud id&gt;.connect.athom.com/api/app/app.picnic/barcode</code></p>
+            <p><strong data-i18n="settings.barcode.phone.iphone-heading"></strong></p>
+            <ol>
+              <li data-i18n="settings.barcode.phone.iphone-1"></li>
+              <li data-i18n="settings.barcode.phone.iphone-2"></li>
+              <li data-i18n="settings.barcode.phone.iphone-3"></li>
+              <li data-i18n="settings.barcode.phone.iphone-4"></li>
+            </ol>
+            <p><strong data-i18n="settings.barcode.phone.android-heading"></strong></p>
+            <p data-i18n="settings.barcode.phone.android"></p>
+            <p data-i18n="settings.barcode.phone.flow"></p>
+          </details>
         </div>
       </div>
     </div>
@@ -169,6 +232,57 @@
           var scope = angular.element(document.getElementById('recipeName')).scope();
           scope.$apply(function() {
             scope.rm.setHomey(Homey, scope);
+          });
+
+          // Barcode Input Setup
+          var barcodeInput = document.getElementById('barcode-input');
+          var addBarcodeBtn = document.getElementById('add-barcode');
+          var scanResult = document.getElementById('scan-result');
+
+          function showResult(message, type) {
+            scanResult.style.display = 'block';
+            scanResult.className = type;
+            scanResult.textContent = message;
+          }
+
+          addBarcodeBtn.addEventListener('click', function() {
+            var barcode = barcodeInput.value.trim();
+
+            if (!barcode) {
+              showResult(Homey.__('settings.barcode.empty'), 'error');
+              return;
+            }
+
+            if (!/^\d+$/.test(barcode)) {
+              showResult(Homey.__('settings.barcode.digits-only'), 'error');
+              return;
+            }
+
+            showResult(Homey.__('settings.barcode.searching'), 'info');
+            addBarcodeBtn.disabled = true;
+
+            Homey.api('POST', '/addProductByBarcode', { barcode: barcode }, function(err, result) {
+              addBarcodeBtn.disabled = false;
+
+              if (err) {
+                showResult(Homey.__('settings.barcode.error') + ' ' + err, 'error');
+                return;
+              }
+
+              if (result && result.success) {
+                showResult('\u2713 ' + Homey.__('settings.barcode.added') + ' ' + result.productName, 'success');
+                barcodeInput.value = '';
+              } else {
+                showResult('\u2717 ' + ((result && result.error) || Homey.__('settings.barcode.not-found')), 'error');
+              }
+            });
+          });
+
+          // Allow Enter key to submit
+          barcodeInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+              addBarcodeBtn.click();
+            }
           });
 
           var usernameElement = document.getElementById('username');
