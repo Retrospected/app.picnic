@@ -1,5 +1,6 @@
 {
     "id": "add_product_barcode",
+    "deprecated": true,
     "title": {
       "en": "Add product by barcode",
       "nl": "Voeg product toe via barcode"

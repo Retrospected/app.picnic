@@ -1,5 +1,6 @@
 {
     "id": "groceries_delivered",
+    "deprecated": true,
     "title": {
       "en": "Groceries have been delivered",
       "nl": "Boodschappen zijn bezorgd"

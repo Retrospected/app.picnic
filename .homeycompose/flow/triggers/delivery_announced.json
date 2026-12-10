@@ -1,5 +1,6 @@
 {
     "id": "delivery_announced",
+    "deprecated": true,
     "title": {
       "en": "Delivery time has been announced",
       "nl": "Bezorgmoment is bekend"

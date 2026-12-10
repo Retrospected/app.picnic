@@ -1,0 +1,306 @@
+// Boots the real app.ts with two Picnic accounts against a stub of Homey and
+// of Picnic, to test what having more than one changes: which flow cards fire
+// for which account, what the tokens are called, whose cart a phone's barcode
+// goes in and which account a dashboard widget is about.
+import test, { mock } from 'node:test';
+import assert from 'node:assert';
+import https from 'https';
+import { EventEmitter } from 'events';
+import path from 'path';
+import Module from 'module';
+import type PicnicApp from '../app';
+import type { PicnicHomey } from '../lib/baseclass';
+
+// app.ts asks for 'homey', which only exists inside Homey
+type Resolver = (this: unknown, request: string, ...rest: unknown[]) => string;
+const loader = Module as unknown as { _resolveFilename: Resolver };
+const resolve = loader._resolveFilename;
+loader._resolveFilename = function (request, ...rest) {
+  if (request === 'homey') return path.join(__dirname, 'support', 'homey.ts');
+  return resolve.call(this, request, ...rest);
+};
+
+const Picnic: typeof PicnicApp = require('../app');
+const api: typeof import('../api') = require('../api');
+const widget: typeof import('../widgets/delivery/api') = require('../widgets/delivery/api');
+
+const MINUTE = 60 * 1000;
+
+function iso(offset: number) {
+  return new Date(Date.now() + offset).toISOString();
+}
+
+function settle() {
+  return new Promise<void>(resolve => setTimeout(resolve, 20));
+}
+
+type Listener = (args: any, state: any) => any;
+
+// What the stand-in Homey saw: the cards fired, the tokens made and what the
+// widget was told.
+interface Seen {
+  fired: { card: string, tokens: any, state: any }[];
+  listeners: Record<string, Listener>;
+  tokens: Record<string, { title: string, value: unknown }>;
+  realtime: any[];
+}
+
+// An app with two accounts, both signed in and between deliveries: the one
+// that was there before there could be more, and Anne's.
+async function boot() {
+  const settings: Record<string, unknown> = {
+    "accounts": [{ id: "default", name: "Stefan" }, { id: "a1", name: "Anne" }],
+    "country": "nl",
+    "username": "stefan",
+    "password": "secret",
+    "order_status": "groceries_delivered",
+    "account.a1.country": "nl",
+    "account.a1.username": "anne",
+    "account.a1.password": "secret",
+    "account.a1.order_status": "groceries_delivered"
+  };
+
+  const seen: Seen = { fired: [], listeners: {}, tokens: {}, realtime: [] };
+
+  const trigger = (id: string) => ({
+    registerRunListener(listener: Listener) { if (listener) seen.listeners[id] = listener; return this; },
+    registerArgumentAutocompleteListener() { return this; },
+    on() { },
+    trigger: async (tokens: any, state: any) => { seen.fired.push({ card: id, tokens, state }); },
+    getArgumentValues: async () => []
+  });
+
+  const card = (): any => ({
+    registerRunListener() { return card(); },
+    registerAutocompleteListener() { return card(); },
+    registerArgumentAutocompleteListener() { return card(); },
+    getArgument() { return card(); }
+  });
+
+  const homey = {
+    log() { },
+    error() { },
+    manifest: { version: "test" },
+    settings: {
+      get: (key: string) => (key in settings ? settings[key] : null),
+      set: (key: string, value: unknown) => { settings[key] = value; },
+      unset: (key: string) => { delete settings[key]; },
+      getKeys: () => Object.keys(settings)
+    },
+    clock: { getTimezone: () => "Europe/Amsterdam" },
+    i18n: { getLanguage: () => "en" },
+    __: (key: string) => key,
+    flow: {
+      createToken: async (id: string, options: { title: string }) => {
+        seen.tokens[id] = { title: options.title, value: undefined };
+        return { id, setValue: async (value: unknown) => { if (seen.tokens[id]) seen.tokens[id].value = value; } };
+      },
+      unregisterToken: async (token: { id: string }) => { delete seen.tokens[token.id]; },
+      getTriggerCard: (id: string) => trigger(id),
+      getConditionCard: () => card(),
+      getActionCard: () => card()
+    },
+    api: { realtime: async (event: string, payload: any) => { seen.realtime.push(payload); } },
+    notifications: { createNotification: async () => { } }
+  };
+
+  const app = new Picnic();
+  app.homey = Object.assign(homey, { app }) as unknown as PicnicHomey;
+  await app.onInit();
+
+  // Picnic as each account sees it: nothing ordered, and an empty cart
+  app.accountList().forEach(account => {
+    account.utils.getOrderStatus = async () => "[]";
+    account.utils.getCart = async () => JSON.stringify({ total_price: 0, total_count: 0, items: [] });
+    account.utils.getDeliveryPosition = async () => "";
+  });
+
+  settings["x-picnic-auth"] = "token";
+  settings["account.a1.x-picnic-auth"] = "another";
+  await settle();
+
+  return { app, settings, seen };
+}
+
+async function stop(app: PicnicApp) {
+  await app.onUninit();
+  app._removeFailureHandlers();
+}
+
+// What Picnic answers once an order is placed for tomorrow morning.
+function placedOrder() {
+  return JSON.stringify([{
+    delivery_id: "d2",
+    status: "CURRENT",
+    slot: { window_start: iso(20 * 60 * MINUTE), window_end: iso(21 * 60 * MINUTE), cut_off_time: iso(20 * MINUTE) },
+    orders: [{ total_price: 4512 }]
+  }]);
+}
+
+test('an order on the added account fires the cards that ask which account, and not the cards of old', async () => {
+  const { app, settings, seen } = await boot();
+
+  try {
+    const anne = app.account("a1")!;
+    anne.utils.getOrderStatus = async () => placedOrder();
+    await anne.pollOrder();
+
+    assert.deepStrictEqual(seen.fired.map(fired => fired.card), ["account_groceries_ordered"]);
+    assert.strictEqual(seen.fired[0].tokens.account, "Anne");
+    assert.strictEqual(seen.fired[0].tokens.price, 45.12);
+    assert.deepStrictEqual(seen.fired[0].state, { account: "a1" });
+
+    // written down for Anne, and the first account still has nothing ordered
+    assert.strictEqual(settings["account.a1.order_status"], "groceries_ordered");
+    assert.strictEqual(settings["order_status"], "groceries_delivered");
+  } finally {
+    await stop(app);
+  }
+});
+
+test('an order on the account of old fires its card of old as well, as it always did', async () => {
+  const { app, seen } = await boot();
+
+  try {
+    const first = app.account()!;
+    assert.strictEqual(first.id, "default");
+
+    first.utils.getOrderStatus = async () => placedOrder();
+    await first.pollOrder();
+
+    assert.deepStrictEqual(seen.fired.map(fired => fired.card).sort(), ["account_groceries_ordered", "groceries_ordered"]);
+    const old = seen.fired.find(fired => fired.card == "groceries_ordered")!;
+    assert.strictEqual(old.tokens.account, undefined, "the card of old has no account token");
+  } finally {
+    await stop(app);
+  }
+});
+
+test('a flow on a card that asks which account runs for that account, or for any', async () => {
+  const { app, seen } = await boot();
+
+  try {
+    const ordered = seen.listeners["account_groceries_ordered"];
+    assert.strictEqual(ordered({ account: { id: "a1", name: "Anne" } }, { account: "a1" }), true);
+    assert.strictEqual(ordered({ account: { id: "default", name: "Stefan" } }, { account: "a1" }), false);
+    assert.strictEqual(ordered({ account: { id: "*", name: "any account" } }, { account: "a1" }), true);
+
+    // and the head start still has to match for the delivered soon card
+    const soon = seen.listeners["account_delivery_soon"];
+    assert.strictEqual(soon({ account: { id: "a1" }, minutes: 30 }, { account: "a1", minutes: 30 }), true);
+    assert.strictEqual(soon({ account: { id: "a1" }, minutes: 15 }, { account: "a1", minutes: 30 }), false);
+
+    // an account that was removed is a flow that cannot do what it says
+    assert.throws(() => app.accountFor({ id: "gone" }), /errors.account-gone/);
+    assert.deepStrictEqual(app.accountChoices("", true).map(choice => choice.id), ["*", "default", "a1"]);
+    assert.deepStrictEqual(app.accountChoices("ANN", false).map(choice => choice.id), ["a1"]);
+  } finally {
+    await stop(app);
+  }
+});
+
+test('the first account keeps its token ids, and once there are two every title says whose it is', async () => {
+  const { app, seen } = await boot();
+
+  try {
+    assert.strictEqual(seen.tokens["order_status"].title, "tokens.order.status (Stefan)");
+    assert.strictEqual(seen.tokens["order_status_a1"].title, "tokens.order.status (Anne)");
+    assert.strictEqual(seen.tokens["order_status_a1"].value, "groceries_delivered");
+    assert.strictEqual(Object.keys(seen.tokens).length, 10);
+
+    // with one account left, the titles go back to what they always were
+    assert.strictEqual(await app.removeAccount("a1"), true);
+    assert.deepStrictEqual(Object.keys(seen.tokens).sort(),
+      ["order_deliverydate", "order_deliveryendwindow", "order_deliverystartwindow", "order_price", "order_status"]);
+    assert.strictEqual(seen.tokens["order_status"].title, "tokens.order.status");
+  } finally {
+    await stop(app);
+  }
+});
+
+test('a removed account is forgotten and polls no more', async () => {
+  const { app, settings } = await boot();
+
+  try {
+    const anne = app.account("a1")!;
+    await app.removeAccount("a1");
+
+    assert.strictEqual(app.account("a1"), null);
+    assert.ok(!Object.keys(settings).some(key => key.startsWith("account.a1.")));
+
+    const cleared = anne._runningInterval;
+    anne.changeInterval(60 * MINUTE);
+    assert.strictEqual(anne._runningInterval, cleared, "no poll was started for it again");
+  } finally {
+    await stop(app);
+  }
+});
+
+test('the widget answers about the account it was set up for, and says which that is', async () => {
+  const { app, seen } = await boot();
+
+  try {
+    const homey = app.homey;
+    assert.strictEqual((await widget.getState({ homey, query: { account: "a1" } })).account, "a1");
+    assert.strictEqual((await widget.getState({ homey, query: {} })).account, "default");
+    // one whose account has gone shows the first account, and says so
+    assert.strictEqual((await widget.getState({ homey, query: { account: "gone" } })).account, "default");
+
+    // what is announced to every widget says whose news it is
+    const anne = app.account("a1")!;
+    anne.utils.getOrderStatus = async () => placedOrder();
+    await anne.pollOrder();
+    assert.strictEqual(seen.realtime[seen.realtime.length - 1].account, "a1");
+  } finally {
+    await stop(app);
+  }
+});
+
+test('the secret a phone sends says whose cart its barcode goes in', async () => {
+  const { app, seen } = await boot();
+
+  // Open Food Facts knows the product, without going out on the network
+  mock.method(https, 'request', (options: any, onResponse: (res: any) => void) => {
+    const req: any = new EventEmitter();
+    req.end = () => {
+      const res: any = new EventEmitter();
+      res.statusCode = 200;
+      res.setEncoding = () => { };
+      onResponse(res);
+      res.emit('data', JSON.stringify({ status: 1, product: { product_name: "Cola" } }));
+      res.emit('end');
+    };
+    req.destroy = () => { };
+    return req;
+  });
+
+  try {
+    const homey = app.homey;
+    const added: string[] = [];
+
+    app.accountList().forEach(account => {
+      account.utils.searchItem = async (term: string, callback: (result: string | Error) => void) => callback("s1");
+      account.utils.addItemToCart = async (productId: string, callback: (result: string | Error) => void) => {
+        added.push(account.id);
+        callback("Cola 1,5 L");
+      };
+    });
+
+    const stefans = (await api.getBarcodeSecret({ homey, body: {}, query: {} })).secret;
+    const annes = (await api.getBarcodeSecret({ homey, body: {}, query: { account: "a1" } })).secret;
+    assert.notStrictEqual(stefans, annes);
+
+    await api.barcodeWebhook({ homey, body: { barcode: "5449000000996", secret: annes }, query: {} });
+    await api.barcodeWebhook({ homey, body: { barcode: "5449000000996", secret: stefans }, query: {} });
+    assert.deepStrictEqual(added, ["a1", "default"]);
+
+    const scanned = seen.fired.filter(fired => fired.card == "account_barcode_webhook").map(fired => fired.tokens.account);
+    assert.deepStrictEqual(scanned, ["Anne", "Stefan"]);
+
+    await assert.rejects(api.barcodeWebhook({ homey, body: { barcode: "5449000000996", secret: "wrong" }, query: {} }),
+      (err: any) => err.statusCode === 401);
+  } finally {
+    mock.restoreAll();
+    await stop(app);
+  }
+});

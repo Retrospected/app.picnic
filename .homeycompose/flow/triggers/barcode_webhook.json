@@ -1,5 +1,6 @@
 {
     "id": "barcode_webhook",
+    "deprecated": true,
     "title": {
         "en": "Barcode scanned (webhook)",
         "nl": "Barcode gescand (webhook)"

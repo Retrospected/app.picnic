@@ -1,0 +1,29 @@
+{
+  "id": "account_groceries_ordered",
+  "title": {
+    "en": "Groceries !{{have been|have not been}} ordered",
+    "nl": "Boodschappen !{{zijn besteld|zijn niet besteld}}"
+  },
+  "titleFormatted": {
+    "en": "Groceries !{{have been|have not been}} ordered for [[account]]",
+    "nl": "Boodschappen !{{zijn besteld|zijn niet besteld}} voor [[account]]"
+  },
+  "hint": {
+    "en": "Check if there is an active order.",
+    "nl": "Kijk of er een actieve bestelling is."
+  },
+  "args": [
+    {
+      "name": "account",
+      "type": "autocomplete",
+      "title": {
+        "en": "Account",
+        "nl": "Account"
+      },
+      "placeholder": {
+        "en": "Picnic account",
+        "nl": "Picnic-account"
+      }
+    }
+  ]
+}

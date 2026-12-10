@@ -1,0 +1,60 @@
+{
+  "id": "account_delivery_announced_end_time",
+  "title": {
+    "en": "End of the time frame when the delivery is announced",
+    "nl": "Einde van het tijdsbestek van levering"
+  },
+  "titleFormatted": {
+    "en": "End of the time frame when the delivery is announced for [[account]]",
+    "nl": "Einde van het tijdsbestek van levering voor [[account]]"
+  },
+  "args": [
+    {
+      "name": "account",
+      "type": "autocomplete",
+      "title": {
+        "en": "Account",
+        "nl": "Account"
+      },
+      "placeholder": {
+        "en": "Picnic account",
+        "nl": "Picnic-account"
+      }
+    }
+  ],
+  "tokens": [
+    {
+      "name": "eta_start",
+      "type": "string",
+      "title": {
+        "en": "eta begin"
+      },
+      "example": "20:25"
+    },
+    {
+      "name": "eta_end",
+      "type": "string",
+      "title": {
+        "en": "eta end"
+      },
+      "example": "20:45"
+    },
+    {
+      "name": "eta_date",
+      "type": "string",
+      "title": {
+        "en": "eta date"
+      },
+      "example": "2023-03-28"
+    },
+    {
+      "name": "account",
+      "type": "string",
+      "title": {
+        "en": "Account",
+        "nl": "Account"
+      },
+      "example": "Picnic"
+    }
+  ]
+}

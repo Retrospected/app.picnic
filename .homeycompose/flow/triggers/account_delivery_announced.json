@@ -1,0 +1,64 @@
+{
+  "id": "account_delivery_announced",
+  "title": {
+    "en": "Delivery time has been announced",
+    "nl": "Bezorgmoment is bekend"
+  },
+  "titleFormatted": {
+    "en": "Delivery time has been announced for [[account]]",
+    "nl": "Bezorgmoment is bekend voor [[account]]"
+  },
+  "hint": {
+    "en": "Triggers as soon as Picnic publishes the estimated delivery window. This is usually several hours before the actual delivery.",
+    "nl": "Vuurt zodra Picnic het geschatte bezorgvenster bekendmaakt. Dat is meestal enkele uren vóór de bezorging zelf."
+  },
+  "args": [
+    {
+      "name": "account",
+      "type": "autocomplete",
+      "title": {
+        "en": "Account",
+        "nl": "Account"
+      },
+      "placeholder": {
+        "en": "Picnic account",
+        "nl": "Picnic-account"
+      }
+    }
+  ],
+  "tokens": [
+    {
+      "name": "eta_start",
+      "type": "string",
+      "title": {
+        "en": "eta begin"
+      },
+      "example": "20:25"
+    },
+    {
+      "name": "eta_end",
+      "type": "string",
+      "title": {
+        "en": "eta end"
+      },
+      "example": "20:45"
+    },
+    {
+      "name": "eta_date",
+      "type": "string",
+      "title": {
+        "en": "eta date"
+      },
+      "example": "2023-03-28"
+    },
+    {
+      "name": "account",
+      "type": "string",
+      "title": {
+        "en": "Account",
+        "nl": "Account"
+      },
+      "example": "Picnic"
+    }
+  ]
+}

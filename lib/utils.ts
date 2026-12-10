@@ -5,14 +5,20 @@ import { parseSearchResponse } from './searchresponse'
 import { PICNIC_AGENT, PICNIC_DID } from './picnicheaders'
 import { toError } from './errors'
 import { refusal } from './refusal'
+import type { SettingsStore } from './accounts'
 
 export { UNAUTHORIZED, SECOND_FACTOR_REQUIRED, NOT_LOGGED_IN } from './refusal'
 import { NOT_LOGGED_IN } from './refusal'
 
 export default class Utils extends BaseClass {
-  constructor({ homey }: { homey: PicnicHomey }) {
+  // the settings of the account these requests are made for, which are the
+  // app's own when it is not told otherwise
+  declare settings: SettingsStore;
+
+  constructor({ homey, settings }: { homey: PicnicHomey, settings?: SettingsStore }) {
     super();
     this.homey = homey;
+    this.settings = settings || homey.settings;
   }
 
   getOrderStatus(): Promise<string> {
@@ -20,7 +26,7 @@ export default class Utils extends BaseClass {
       this.homey.app.debug("Building request")
 
       var options = {
-        hostname: this.homey.settings.get("url"),
+        hostname: this.settings.get("url"),
         path: '/api/15/deliveries/summary',
         port: 443,
         method: 'POST',
@@ -28,7 +34,7 @@ export default class Utils extends BaseClass {
         headers: {
           "User-Agent": "okhttp/3.9.0",
           "Content-Type": "application/json; charset=UTF-8",
-          "x-picnic-auth": this.homey.settings.get("x-picnic-auth"),
+          "x-picnic-auth": this.settings.get("x-picnic-auth"),
           "x-picnic-did": PICNIC_DID,
           "x-picnic-agent": PICNIC_AGENT
         }
@@ -104,7 +110,7 @@ export default class Utils extends BaseClass {
   _request(method: string, path: string, subject: string, body: string | null): Promise<string> {
     return new Promise((resolve, reject) => {
       var options = {
-        hostname: this.homey.settings.get("url"),
+        hostname: this.settings.get("url"),
         path: path,
         port: 443,
         method: method,
@@ -112,7 +118,7 @@ export default class Utils extends BaseClass {
         headers: {
           "User-Agent": "okhttp/3.9.0",
           "Content-Type": "application/json; charset=UTF-8",
-          "x-picnic-auth": this.homey.settings.get("x-picnic-auth"),
+          "x-picnic-auth": this.settings.get("x-picnic-auth"),
           "x-picnic-did": PICNIC_DID,
           "x-picnic-agent": PICNIC_AGENT
         }
@@ -152,11 +158,11 @@ export default class Utils extends BaseClass {
     // without a session Node refuses the empty header by throwing, which in
     // an async function would only reject a promise nobody waits on, and the
     // callback would never be called
-    if (!this.homey.settings.get("x-picnic-auth")) {
+    if (!this.settings.get("x-picnic-auth")) {
       return callback(new Error(NOT_LOGGED_IN));
     }
     var options = {
-      hostname: this.homey.settings.get("url"),
+      hostname: this.settings.get("url"),
       port: 443,
       path: '/api/15/pages/search-page-results?search_term=' + encodeURIComponent(data.split(' ').join('+')),
       method: 'GET',
@@ -164,7 +170,7 @@ export default class Utils extends BaseClass {
       headers: {
         "User-Agent": "okhttp/3.9.0",
         "Accept": "application/json; charset=UTF-8",
-        "x-picnic-auth": this.homey.settings.get("x-picnic-auth"),
+        "x-picnic-auth": this.settings.get("x-picnic-auth"),
         "x-picnic-did": PICNIC_DID,
         "x-picnic-agent": PICNIC_AGENT
       }
@@ -209,7 +215,7 @@ export default class Utils extends BaseClass {
   async addItemLock() {
     return new Promise<void>(resolve => {
       const intervalId = setInterval(() => {
-        if (!this.homey.settings.get("additemLock")) {
+        if (!this.settings.get("additemLock")) {
           clearInterval(intervalId);
           resolve();
         } else {
@@ -223,19 +229,19 @@ export default class Utils extends BaseClass {
 
     // see searchItem: without a session the request would throw, here with
     // the lock taken
-    if (!this.homey.settings.get("x-picnic-auth")) {
+    if (!this.settings.get("x-picnic-auth")) {
       return callback(new Error(NOT_LOGGED_IN));
     }
 
     await this.addItemLock();
 
-    this.homey.settings.set("additemLock", true)
+    this.settings.set("additemLock", true)
     var json_data = '{"count":1,"product_id":"' + productId + '"}'
     this.homey.app.debug("* Adding items to cart")
     this.homey.app.debug("Sending json:")
     this.homey.app.debug(json_data)
     var options = {
-      hostname: this.homey.settings.get("url"),
+      hostname: this.settings.get("url"),
       port: 443,
       path: '/api/15/cart/add_product',
       method: 'POST',
@@ -243,7 +249,7 @@ export default class Utils extends BaseClass {
       headers: {
         "User-Agent": "okhttp/3.9.0",
         "Content-Type": "application/json; charset=UTF-8",
-        "x-picnic-auth": this.homey.settings.get("x-picnic-auth"),
+        "x-picnic-auth": this.settings.get("x-picnic-auth"),
         "x-picnic-did": PICNIC_DID,
         "x-picnic-agent": PICNIC_AGENT
       }
@@ -260,7 +266,7 @@ export default class Utils extends BaseClass {
         });
 
         res.on('end', () => {
-          this.homey.settings.set("additemLock", false)
+          this.settings.set("additemLock", false)
           this.homey.app.debug("Received server response")
 
           const outcome = parseAddProductResponse(body, productId);
@@ -280,12 +286,12 @@ export default class Utils extends BaseClass {
         // the lock is released when a response arrives, so a request that never
         // gets one has to release it here or every later add product action
         // waits on a lock nothing will ever open
-        this.homey.settings.set("additemLock", false)
+        this.settings.set("additemLock", false)
         this.homey.app.debug("Adding the product failed: " + e.message)
         callback(new Error("Couldn't add item"));
       });
     } catch (exception) {
-      this.homey.settings.set("additemLock", false)
+      this.settings.set("additemLock", false)
       this.homey.app.debug("Adding the product could not be sent: " + toError(exception).message)
       return callback(new Error("Couldn't add item"));
     }

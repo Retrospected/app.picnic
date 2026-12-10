@@ -61,6 +61,22 @@
     ]
   },
   "api": {
+    "accounts": {
+      "method": "GET",
+      "path": "/accounts"
+    },
+    "addAccount": {
+      "method": "POST",
+      "path": "/accounts"
+    },
+    "renameAccount": {
+      "method": "POST",
+      "path": "/accounts/rename"
+    },
+    "removeAccount": {
+      "method": "POST",
+      "path": "/accounts/remove"
+    },
     "login": {
       "method": "POST",
       "path": "/login"

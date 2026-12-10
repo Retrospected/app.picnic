@@ -1,0 +1,25 @@
+{
+  "id": "account_add_random_recipy",
+  "title": {
+    "en": "Add a random recipe",
+    "nl": "Voeg willekeurig recept toe"
+  },
+  "titleFormatted": {
+    "en": "Add a random recipe to the cart of [[account]]",
+    "nl": "Voeg een willekeurig recept toe aan het mandje van [[account]]"
+  },
+  "args": [
+    {
+      "name": "account",
+      "type": "autocomplete",
+      "title": {
+        "en": "Account",
+        "nl": "Account"
+      },
+      "placeholder": {
+        "en": "Picnic account",
+        "nl": "Picnic-account"
+      }
+    }
+  ]
+}

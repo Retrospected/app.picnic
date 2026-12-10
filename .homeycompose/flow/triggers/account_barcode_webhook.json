@@ -1,0 +1,67 @@
+{
+  "id": "account_barcode_webhook",
+  "title": {
+    "en": "Barcode scanned (webhook)",
+    "nl": "Barcode gescand (webhook)"
+  },
+  "titleFormatted": {
+    "en": "Barcode scanned (webhook) for [[account]]",
+    "nl": "Barcode gescand (webhook) voor [[account]]"
+  },
+  "hint": {
+    "en": "Triggers when a phone has sent a barcode to the app, once its product has been added to the cart or could not be.",
+    "nl": "Triggert wanneer een telefoon een barcode naar de app heeft gestuurd, zodra het product in het mandje zit of dat niet lukte."
+  },
+  "args": [
+    {
+      "name": "account",
+      "type": "autocomplete",
+      "title": {
+        "en": "Account",
+        "nl": "Account"
+      },
+      "placeholder": {
+        "en": "Picnic account",
+        "nl": "Picnic-account"
+      }
+    }
+  ],
+  "tokens": [
+    {
+      "name": "barcode",
+      "type": "string",
+      "title": {
+        "en": "Barcode",
+        "nl": "Barcode"
+      },
+      "example": "8710398526717"
+    },
+    {
+      "name": "success",
+      "type": "boolean",
+      "title": {
+        "en": "Added to cart",
+        "nl": "Toegevoegd aan mandje"
+      },
+      "example": true
+    },
+    {
+      "name": "product",
+      "type": "string",
+      "title": {
+        "en": "Product",
+        "nl": "Product"
+      },
+      "example": "Coca-Cola 1,5 L"
+    },
+    {
+      "name": "account",
+      "type": "string",
+      "title": {
+        "en": "Account",
+        "nl": "Account"
+      },
+      "example": "Picnic"
+    }
+  ]
+}

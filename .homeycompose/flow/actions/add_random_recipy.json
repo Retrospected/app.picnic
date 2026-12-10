@@ -1,5 +1,6 @@
 {
     "id": "add_random_recipy",
+    "deprecated": true,
     "title": {
       "en": "Add a random recipe",
       "nl": "Voeg willekeurig recept toe"

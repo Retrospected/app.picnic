@@ -6,6 +6,18 @@
   "height": 188,
   "settings": [
     {
+      "id": "account",
+      "type": "autocomplete",
+      "title": {
+        "en": "Picnic account",
+        "nl": "Picnic-account"
+      },
+      "hint": {
+        "en": "Which account the widget shows. Without one, it shows the first account.",
+        "nl": "Welk account de widget laat zien. Zonder keuze is dat het eerste account."
+      }
+    },
+    {
       "id": "show_price",
       "type": "checkbox",
       "value": true,

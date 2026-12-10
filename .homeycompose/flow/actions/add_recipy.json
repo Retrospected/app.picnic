@@ -1,5 +1,6 @@
 {
     "id": "add_recipy",
+    "deprecated": true,
     "title": {
       "en": "Add a recipe",
       "nl": "Voeg recept toe"

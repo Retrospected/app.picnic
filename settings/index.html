@@ -93,6 +93,27 @@
   <div class="form-group">
     <h2><var style="font-style:normal;" data-i18n="settings.settings"/></h2>
     <div>
+      <div class="panel panel-default" id="accounts-panel">
+        <div class="panel-heading" data-i18n="settings.accounts.heading"></div>
+        <div class="panel-body">
+          <p><small data-i18n="settings.accounts.info"></small></p>
+          <div class="form-group">
+            <label for="account-select" data-i18n="settings.accounts.label"></label>
+            <select id="account-select"></select>
+          </div>
+          <div class="form-group">
+            <label for="account-name" data-i18n="settings.accounts.name"></label>
+            <input class="form-control" id="account-name" type="text" maxlength="60" value="" />
+          </div>
+          <button id="rename-account" class="btn btn-default" type="button" data-i18n="settings.accounts.rename"></button>
+          <button id="remove-account" class="btn btn-default" type="button" data-i18n="settings.accounts.remove"></button>
+          <div class="form-group" style="margin-top:15px;">
+            <label for="new-account-name" data-i18n="settings.accounts.add"></label>
+            <input class="form-control" id="new-account-name" type="text" maxlength="60" value="" />
+          </div>
+          <button id="add-account" class="btn btn-default" type="button" data-i18n="settings.accounts.add"></button>
+        </div>
+      </div>
       <div class="panel panel-default" id="twofa-panel" style="display:none;">
         <div class="panel-heading" data-i18n="settings.2fa.heading"></div>
         <div class="panel-body">
@@ -308,239 +329,315 @@ showDialog(text, 'Picnic');</code></pre>
             scope.rm.setHomey(Homey, scope);
           });
 
-          // Barcode Input Setup
-          var barcodeInput = document.getElementById('barcode-input');
-          var addBarcodeBtn = document.getElementById('add-barcode');
-          var scanResult = document.getElementById('scan-result');
-
           // what Homey.api hands back when a call fails: an Error, or a string
           function errorText(err) {
             return (err && err.message) || String(err);
           }
 
-          function showResult(message, type) {
-            scanResult.style.display = 'block';
-            scanResult.className = type;
-            scanResult.textContent = message;
+          // The account everything below is about: the one picked in the
+          // list, which the address remembers so that the page comes back to
+          // it when it reloads after a login.
+          var accountSelect = document.getElementById('account-select');
+          var accountNameElement = document.getElementById('account-name');
+          var newAccountNameElement = document.getElementById('new-account-name');
+          var accountId = null;
+          var accountCount = 0;
+
+          function showAccount(id) {
+            window.location.hash = encodeURIComponent(id);
+            window.location.reload();
           }
 
-          addBarcodeBtn.addEventListener('click', function() {
-            var barcode = barcodeInput.value.trim();
+          // a request about the account that is picked
+          function about(extra) {
+            var body = { account: accountId };
+            for (var key in (extra || {})) body[key] = extra[key];
+            return body;
+          }
 
-            if (!barcode) {
-              showResult(Homey.__('settings.barcode.empty'), 'error');
-              return;
-            }
+          function query() {
+            return '?account=' + encodeURIComponent(accountId);
+          }
 
-            if (!/^\d+$/.test(barcode)) {
-              showResult(Homey.__('settings.barcode.digits-only'), 'error');
-              return;
-            }
+          newAccountNameElement.placeholder = Homey.__('settings.accounts.name-placeholder');
 
-            showResult(Homey.__('settings.barcode.searching'), 'info');
-            addBarcodeBtn.disabled = true;
+          accountSelect.addEventListener('change', function() {
+            showAccount(accountSelect.value);
+          });
 
-            Homey.api('POST', '/addProductByBarcode', { barcode: barcode }, function(err, result) {
-              addBarcodeBtn.disabled = false;
-
-              if (err) {
-                showResult(Homey.__('settings.barcode.error') + ' ' + errorText(err), 'error');
-                return;
-              }
-
-              if (result && result.success) {
-                // the app words the result, the same way a phone shows it
-                showResult(result.message || ('\u2713 ' + Homey.__('settings.barcode.added') + ' ' + result.productName), 'success');
-                barcodeInput.value = '';
-              } else {
-                showResult((result && result.message) || ('\u2717 ' + ((result && result.error) || Homey.__('settings.barcode.not-found'))), 'error');
-              }
+          document.getElementById('add-account').addEventListener('click', function() {
+            Homey.api('POST', '/accounts', { name: newAccountNameElement.value }, function(err, entry) {
+              if (err) return Homey.alert(errorText(err));
+              showAccount(entry.id);
             });
           });
 
-          // The secret a phone sends along with a barcode
-          var secretInput = document.getElementById('barcode-secret');
-          var copySecretBtn = document.getElementById('copy-barcode-secret');
-          var newSecretBtn = document.getElementById('new-barcode-secret');
-
-          var secretError = document.getElementById('barcode-secret-error');
-
-          // a secret that could not be fetched leaves the field empty, so
-          // Copy never copies an error message as if it were the secret
-          function showSecret(err, result) {
-            if (err || !result || !result.secret) {
-              secretInput.value = '';
-              secretError.textContent = Homey.__('settings.barcode.phone.secret-error') + (err ? ' ' + errorText(err) : '');
-              secretError.style.display = 'block';
-              return;
-            }
-            secretError.style.display = 'none';
-            secretInput.value = result.secret;
-          }
-
-          Homey.api('GET', '/barcodeSecret', null, showSecret);
-
-          copySecretBtn.addEventListener('click', function() {
-            if (!secretInput.value) return;
-            secretInput.focus();
-            secretInput.select();
-            function copied() {
-              copySecretBtn.textContent = Homey.__('settings.barcode.phone.secret-copied');
-              setTimeout(function() {
-                copySecretBtn.textContent = Homey.__('settings.barcode.phone.secret-copy');
-              }, 2000);
-            }
-            // the clipboard API is not there in every webview the settings run in
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-              navigator.clipboard.writeText(secretInput.value).then(copied, function() {
-                if (document.execCommand('copy')) copied();
-              });
-            } else if (document.execCommand('copy')) {
-              copied();
-            }
+          document.getElementById('rename-account').addEventListener('click', function() {
+            Homey.api('POST', '/accounts/rename', about({ name: accountNameElement.value }), function(err) {
+              if (err) return Homey.alert(errorText(err));
+              window.location.reload();
+            });
           });
 
-          newSecretBtn.addEventListener('click', function() {
-            Homey.confirm(Homey.__('settings.barcode.phone.secret-new-confirm'), 'warning', function(err, yes) {
+          document.getElementById('remove-account').addEventListener('click', function() {
+            // without any account there is nothing to sign in to
+            if (accountCount < 2) return Homey.alert(Homey.__('settings.accounts.remove-last'));
+            Homey.confirm(Homey.__('settings.accounts.remove-confirm'), 'warning', function(err, yes) {
               if (err || !yes) return;
-              Homey.api('POST', '/barcodeSecret', {}, showSecret);
+              Homey.api('POST', '/accounts/remove', about(), function(err) {
+                if (err) return Homey.alert(errorText(err));
+                window.location.hash = '';
+                window.location.reload();
+              });
             });
           });
 
-          // Allow Enter key to submit
-          barcodeInput.addEventListener('keypress', function(e) {
-            if (e.key === 'Enter') {
-              addBarcodeBtn.click();
-            }
-          });
+          Homey.api('GET', '/accounts', null, function(err, accounts) {
+            if (err) return Homey.alert(errorText(err));
+            accountCount = accounts.length;
 
-          var usernameElement = document.getElementById('username');
-          var passwordElement = document.getElementById('password');
-          var countryElement = document.getElementById('country');
-          var saveElement = document.getElementById('save');
-          var statusElement = document.getElementById('status');
-          var orderStatusElement = document.getElementById('order-status');
-          var resetOrderStatusElement = document.getElementById('reset-order-status');
-          var accountPanel = document.getElementById('account-panel');
-          var twofaPanel = document.getElementById('twofa-panel');
-          var twofaSection = document.getElementById('twofa-section');
-          var signinNoticeElement = document.getElementById('signin-notice');
+            // angular, which runs the recipes below, writes the hash as #/id
+            var wanted = decodeURIComponent(window.location.hash.replace(/^#!?\/?/, ''));
+            var picked = accounts.filter(function(account) { return account.id === wanted; })[0] || accounts[0];
 
-          // The panel is only on screen while it has something to say, and says
-          // one of its two things at a time: a code to type in, or the login to
-          // do because there is no code worth typing in.
-          //
-          // A code to type in is the whole task, so the account panel goes away
-          // and comes back when the code is verified or given up on. The login
-          // to do is the opposite: that panel IS the way out, so it stays.
-          function showTwoFactor(part) {
-            twofaSection.style.display = part === twofaSection ? 'block' : 'none';
-            signinNoticeElement.style.display = part === signinNoticeElement ? 'block' : 'none';
-            twofaPanel.style.display = 'block';
-            accountPanel.style.display = part === twofaSection ? 'none' : 'block';
-          }
-          var otpElement = document.getElementById('otp');
-          var verify2faElement = document.getElementById('verify-2fa');
-          var cancel2faElement = document.getElementById('cancel-2fa');
-
-          Homey.api('GET', '/status', null, function ( err, result ) {
-            if ( err ) return Homey.alert( err );
-            if (result == "OK") {
-              statusElement.style.color = "green";
-            }
-            else if (result == "NOT OK" ) {
-              statusElement.style.color = "red";
-            }
-            else {
-              // 2FA still pending, or the check could not reach Picnic: not a
-              // reason to point at the credentials
-              statusElement.style.color = "orange";
-
-              // a code was sent and is waiting to be typed in, so put the field
-              // for it on screen rather than behind a login first
-              if (result == "2FA PENDING") {
-                showTwoFactor(twofaSection);
-              }
-
-              // no code has been sent: only logging in asks for one, so say
-              // that instead of showing a field with nothing to put in it
-              if (result == "SIGN IN NEEDED") {
-                showTwoFactor(signinNoticeElement);
-              }
-            }
-            statusElement.innerHTML = result;
-          });
-
-          Homey.api('GET', '/orderstatus', null, function ( err, result ) {
-            if ( err ) return Homey.alert( err );
-            orderStatusElement.innerHTML = result;
-          });
-
-          Homey.get('username', function( err, username ) {
-            if( err ) return Homey.alert( err );
-            usernameElement.value = username;
-          });
-
-          Homey.get('country', function( err, country ) {
-            if( err ) return Homey.alert( err );
-            countryElement.value = country.toUpperCase();
-          });
-
-          resetOrderStatusElement.addEventListener('click', function(e) {
-
-            Homey.api('GET', '/resetorderstatus', function( err, result ) {
-              if( err ) return Homey.alert(err);
-              window.location.reload();
+            accounts.forEach(function(account) {
+              var option = document.createElement('option');
+              option.value = account.id;
+              option.textContent = account.name + (account.username ? ' (' + account.username + ')' : '');
+              accountSelect.appendChild(option);
             });
+
+            if (!picked) return;
+            accountId = picked.id;
+            accountSelect.value = picked.id;
+            accountNameElement.value = picked.name;
+            showAccountDetails(picked);
           });
 
-          saveElement.addEventListener('click', function(e) {
-              Homey.api('POST', '/login', { 'username': usernameElement.value, 'password': passwordElement.value, 'country': countryElement.value }, function( err, result ) {
-              if( err ) return Homey.alert(err);
+          // Everything below is about the one account that is picked.
+          function showAccountDetails(picked) {
 
-              Homey.set('username', usernameElement.value)
-              Homey.set('password', passwordElement.value)
+            // Barcode Input Setup
+            var barcodeInput = document.getElementById('barcode-input');
+            var addBarcodeBtn = document.getElementById('add-barcode');
+            var scanResult = document.getElementById('scan-result');
 
-              if (result === '2fa_required') {
-                // the login the notice asked for has happened, and a code is on its way
-                showTwoFactor(twofaSection);
-                otpElement.value = '';
-                otpElement.focus();
+            function showResult(message, type) {
+              scanResult.style.display = 'block';
+              scanResult.className = type;
+              scanResult.textContent = message;
+            }
+
+            addBarcodeBtn.addEventListener('click', function() {
+              var barcode = barcodeInput.value.trim();
+
+              if (!barcode) {
+                showResult(Homey.__('settings.barcode.empty'), 'error');
                 return;
               }
 
-              if (result !== 'success') {
-                return Homey.alert(result);
+              if (!/^\d+$/.test(barcode)) {
+                showResult(Homey.__('settings.barcode.digits-only'), 'error');
+                return;
               }
 
-              window.location.reload();
+              showResult(Homey.__('settings.barcode.searching'), 'info');
+              addBarcodeBtn.disabled = true;
+
+              Homey.api('POST', '/addProductByBarcode', about({ barcode: barcode }), function(err, result) {
+                addBarcodeBtn.disabled = false;
+
+                if (err) {
+                  showResult(Homey.__('settings.barcode.error') + ' ' + errorText(err), 'error');
+                  return;
+                }
+
+                if (result && result.success) {
+                  // the app words the result, the same way a phone shows it
+                  showResult(result.message || ('\u2713 ' + Homey.__('settings.barcode.added') + ' ' + result.productName), 'success');
+                  barcodeInput.value = '';
+                } else {
+                  showResult((result && result.message) || ('\u2717 ' + ((result && result.error) || Homey.__('settings.barcode.not-found'))), 'error');
+                }
+              });
             });
 
-          });
+            // The secret a phone sends along with a barcode
+            var secretInput = document.getElementById('barcode-secret');
+            var copySecretBtn = document.getElementById('copy-barcode-secret');
+            var newSecretBtn = document.getElementById('new-barcode-secret');
 
-          verify2faElement.addEventListener('click', function(e) {
-            var otp = (otpElement.value || '').trim();
-            if (!otp) {
-              return Homey.alert(Homey.__('settings.2fa.code-label'));
+            var secretError = document.getElementById('barcode-secret-error');
+
+            // a secret that could not be fetched leaves the field empty, so
+            // Copy never copies an error message as if it were the secret
+            function showSecret(err, result) {
+              if (err || !result || !result.secret) {
+                secretInput.value = '';
+                secretError.textContent = Homey.__('settings.barcode.phone.secret-error') + (err ? ' ' + errorText(err) : '');
+                secretError.style.display = 'block';
+                return;
+              }
+              secretError.style.display = 'none';
+              secretInput.value = result.secret;
             }
-            Homey.api('POST', '/verify2fa', { 'otp': otp }, function( err, result ) {
-              if( err ) return Homey.alert(err);
-              if (result === 'invalid_code') {
-                return Homey.alert(Homey.__('settings.2fa.verify-failed'));
-              }
-              if (result !== 'success') {
-                return Homey.alert(result || Homey.__('settings.2fa.verify-failed'));
-              }
-              window.location.reload();
-            });
-          });
 
-          cancel2faElement.addEventListener('click', function(e) {
-            Homey.api('POST', '/cancel2fa', null, function( err, result ) {
-              if( err ) return Homey.alert(err);
-              window.location.reload();
+            Homey.api('GET', '/barcodeSecret' + query(), null, showSecret);
+
+            copySecretBtn.addEventListener('click', function() {
+              if (!secretInput.value) return;
+              secretInput.focus();
+              secretInput.select();
+              function copied() {
+                copySecretBtn.textContent = Homey.__('settings.barcode.phone.secret-copied');
+                setTimeout(function() {
+                  copySecretBtn.textContent = Homey.__('settings.barcode.phone.secret-copy');
+                }, 2000);
+              }
+              // the clipboard API is not there in every webview the settings run in
+              if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(secretInput.value).then(copied, function() {
+                  if (document.execCommand('copy')) copied();
+                });
+              } else if (document.execCommand('copy')) {
+                copied();
+              }
             });
-          });
+
+            newSecretBtn.addEventListener('click', function() {
+              Homey.confirm(Homey.__('settings.barcode.phone.secret-new-confirm'), 'warning', function(err, yes) {
+                if (err || !yes) return;
+                Homey.api('POST', '/barcodeSecret', about(), showSecret);
+              });
+            });
+
+            // Allow Enter key to submit
+            barcodeInput.addEventListener('keypress', function(e) {
+              if (e.key === 'Enter') {
+                addBarcodeBtn.click();
+              }
+            });
+
+            var usernameElement = document.getElementById('username');
+            var passwordElement = document.getElementById('password');
+            var countryElement = document.getElementById('country');
+            var saveElement = document.getElementById('save');
+            var statusElement = document.getElementById('status');
+            var orderStatusElement = document.getElementById('order-status');
+            var resetOrderStatusElement = document.getElementById('reset-order-status');
+            var accountPanel = document.getElementById('account-panel');
+            var twofaPanel = document.getElementById('twofa-panel');
+            var twofaSection = document.getElementById('twofa-section');
+            var signinNoticeElement = document.getElementById('signin-notice');
+
+            // The panel is only on screen while it has something to say, and says
+            // one of its two things at a time: a code to type in, or the login to
+            // do because there is no code worth typing in.
+            //
+            // A code to type in is the whole task, so the account panel goes away
+            // and comes back when the code is verified or given up on. The login
+            // to do is the opposite: that panel IS the way out, so it stays.
+            function showTwoFactor(part) {
+              twofaSection.style.display = part === twofaSection ? 'block' : 'none';
+              signinNoticeElement.style.display = part === signinNoticeElement ? 'block' : 'none';
+              twofaPanel.style.display = 'block';
+              accountPanel.style.display = part === twofaSection ? 'none' : 'block';
+            }
+            var otpElement = document.getElementById('otp');
+            var verify2faElement = document.getElementById('verify-2fa');
+            var cancel2faElement = document.getElementById('cancel-2fa');
+
+            Homey.api('GET', '/status' + query(), null, function ( err, result ) {
+              if ( err ) return Homey.alert( err );
+              if (result == "OK") {
+                statusElement.style.color = "green";
+              }
+              else if (result == "NOT OK" ) {
+                statusElement.style.color = "red";
+              }
+              else {
+                // 2FA still pending, or the check could not reach Picnic: not a
+                // reason to point at the credentials
+                statusElement.style.color = "orange";
+
+                // a code was sent and is waiting to be typed in, so put the field
+                // for it on screen rather than behind a login first
+                if (result == "2FA PENDING") {
+                  showTwoFactor(twofaSection);
+                }
+
+                // no code has been sent: only logging in asks for one, so say
+                // that instead of showing a field with nothing to put in it
+                if (result == "SIGN IN NEEDED") {
+                  showTwoFactor(signinNoticeElement);
+                }
+              }
+              statusElement.innerHTML = result;
+            });
+
+            Homey.api('GET', '/orderstatus' + query(), null, function ( err, result ) {
+              if ( err ) return Homey.alert( err );
+              orderStatusElement.innerHTML = result;
+            });
+
+            usernameElement.value = picked.username;
+            countryElement.value = picked.country.toUpperCase();
+
+            resetOrderStatusElement.addEventListener('click', function(e) {
+
+              Homey.api('GET', '/resetorderstatus' + query(), function( err, result ) {
+                if( err ) return Homey.alert(err);
+                window.location.reload();
+              });
+            });
+
+            saveElement.addEventListener('click', function(e) {
+                Homey.api('POST', '/login', about({ 'username': usernameElement.value, 'password': passwordElement.value, 'country': countryElement.value }), function( err, result ) {
+                if( err ) return Homey.alert(err);
+
+                // the app stores the login itself, under the account it was for
+
+                if (result === '2fa_required') {
+                  // the login the notice asked for has happened, and a code is on its way
+                  showTwoFactor(twofaSection);
+                  otpElement.value = '';
+                  otpElement.focus();
+                  return;
+                }
+
+                if (result !== 'success') {
+                  return Homey.alert(result);
+                }
+
+                window.location.reload();
+              });
+
+            });
+
+            verify2faElement.addEventListener('click', function(e) {
+              var otp = (otpElement.value || '').trim();
+              if (!otp) {
+                return Homey.alert(Homey.__('settings.2fa.code-label'));
+              }
+              Homey.api('POST', '/verify2fa', about({ 'otp': otp }), function( err, result ) {
+                if( err ) return Homey.alert(err);
+                if (result === 'invalid_code') {
+                  return Homey.alert(Homey.__('settings.2fa.verify-failed'));
+                }
+                if (result !== 'success') {
+                  return Homey.alert(result || Homey.__('settings.2fa.verify-failed'));
+                }
+                window.location.reload();
+              });
+            });
+
+            cancel2faElement.addEventListener('click', function(e) {
+              Homey.api('POST', '/cancel2fa', about(), function( err, result ) {
+                if( err ) return Homey.alert(err);
+                window.location.reload();
+              });
+            });
+          }
         }
         </script>
 

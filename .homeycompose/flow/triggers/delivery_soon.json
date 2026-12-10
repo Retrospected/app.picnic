@@ -1,5 +1,6 @@
 {
     "id": "delivery_soon",
+    "deprecated": true,
     "title": {
       "en": "Groceries will be delivered soon",
       "nl": "Boodschappen worden binnenkort geleverd"

@@ -1,0 +1,33 @@
+{
+  "id": "account_add_product",
+  "title": {
+    "en": "Add a product",
+    "nl": "Voeg een product toe"
+  },
+  "titleFormatted": {
+    "en": "Add product [[product]] to the cart of [[account]]",
+    "nl": "Voeg product [[product]] toe aan het mandje van [[account]]"
+  },
+  "args": [
+    {
+      "name": "account",
+      "type": "autocomplete",
+      "title": {
+        "en": "Account",
+        "nl": "Account"
+      },
+      "placeholder": {
+        "en": "Picnic account",
+        "nl": "Picnic-account"
+      }
+    },
+    {
+      "name": "product",
+      "type": "text",
+      "placeholder": {
+        "en": "bananas",
+        "nl": "bananen"
+      }
+    }
+  ]
+}

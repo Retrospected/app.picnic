@@ -1,5 +1,6 @@
 {
     "id": "add_product",
+    "deprecated": true,
     "title": {
       "en": "Add a product",
       "nl": "Voeg een product toe"

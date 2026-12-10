@@ -51,33 +51,50 @@ function fakeHomey(found: Record<string, string>) {
   const stored: Record<string, any> = {};
   const card = (id: string) => ({
     registerRunListener(fn: any) { listeners[id] = fn; return this; },
+    registerArgumentAutocompleteListener() { return this; },
     getArgument() { return { registerAutocompleteListener() {} }; }
   });
   const settings = {
     get: (key: string) => key in stored ? stored[key] : [],
     set: (key: string, value: any) => { stored[key] = value; }
   };
+  // the one account there is, whose settings are the app's own
+  const account: any = {
+    id: "default",
+    name: "Picnic",
+    settings,
+    utils: {
+      settings,
+      homey: { app: { debug(message: string) { logged.push(message); } } },
+      searchItem(term: string, cb: (r: string | Error) => void) {
+        cb(found[term] !== undefined ? found[term] : new Error("Couldn't find item"));
+      },
+      addItemToCart(productId: string, cb: (r: string | Error) => void) {
+        events.push('added');
+        added.push(productId);
+        cb("Coca-Cola 1,5 L");
+      }
+    }
+  };
   const homey: any = {
     settings,
+    __: (key: string) => key,
     flow: { getActionCard: card },
     app: {
       debug(message: string) { logged.push(message); },
-      async triggerBarcodeWebhook(barcode: string, success: boolean, product: string) {
+      async triggerBarcodeWebhook(about: any, barcode: string, success: boolean, product: string) {
+        assert.strictEqual(about, account);
         events.push('fired');
         fired.push({ barcode, success, product });
         return true;
       },
-      utils: {
-        homey: { settings, app: { debug(message: string) { logged.push(message); } } },
-        searchItem(term: string, cb: (r: string | Error) => void) {
-          cb(found[term] !== undefined ? found[term] : new Error("Couldn't find item"));
-        },
-        addItemToCart(productId: string, cb: (r: string | Error) => void) {
-          events.push('added');
-          added.push(productId);
-          cb("Coca-Cola 1,5 L");
-        }
-      }
+      account: (id?: string) => (!id || id === account.id ? account : null),
+      accountList: () => [account],
+      accountFor: (argument: any) => {
+        if (argument && argument.id === account.id) return account;
+        throw new Error("errors.account-gone");
+      },
+      accountChoices: () => [{ id: account.id, name: account.name }]
     }
   };
   return { homey, events, fired, added, logged, listeners, stored };
@@ -301,7 +318,7 @@ test('app.json declares the card, the trigger and the API routes, and app.ts reg
 
   // app.ts needs Homey to run, so only what it registers is checked
   const source = fs.readFileSync(path.join(root, 'app.ts'), 'utf8');
-  assert.match(source, /_triggerCard\(\s*['"]barcode_webhook['"]/);
+  assert.match(source, /const TRIGGERS = \[[^\]]*'barcode_webhook'/);
 });
 
 test('English and Dutch have the same barcode texts', () => {

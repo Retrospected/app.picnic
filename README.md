@@ -8,6 +8,14 @@ Add individual items or multiple items based on a recipy to your shopping cart. 
 
 After installing the app, login using your Picnic account via the app settings. Here you can also add your favorite recipes.
 
+### More than one account
+
+A household where everyone orders on their own Picnic account, or a Dutch and a German one, can add each of them under "Picnic accounts" in the app settings. Each account signs in, polls and is followed on its own, and gets its own secret for scanning barcodes with a phone: the secret a phone sends decides whose cart the product goes in.
+
+The flow cards ask which account they are about. A trigger can also be set to "any account", and then hands the account's name to the flow as a token. The cards from before there could be more accounts keep working for the first account, but are no longer offered for new flows. The dashboard widget has a "Picnic account" setting; one without it shows the first account.
+
+The account that was there before keeps its login, its settings and the ids of its tokens, so updating changes nothing for anyone with one account.
+
 ## Flow Triggers
 Polling the status of your Picnic account and providing trigger flowcards based on the following events:
 
@@ -222,6 +230,8 @@ The following order specific global tokens are available:
 - Delivery status
 - Start of the delivery window
 - End of the delivery window
+
+Every account has its own set. Once there is more than one account, each token's title says which account it belongs to.
 
 ## Developing
 

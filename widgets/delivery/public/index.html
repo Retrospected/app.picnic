@@ -533,6 +533,11 @@
     var settings = {};
     var state = null;
 
+    // The account the app says this widget is about. The one picked in its
+    // settings, as long as that is still there; until the app has answered,
+    // nobody's news is taken, since every widget hears about every account.
+    var account = null;
+
     // when the widget last had Picnic asked, on this device's clock
     var freshenedAt = 0;
 
@@ -551,7 +556,7 @@
 
       // the app announces a new state as soon as it has one, which is what
       // makes an announcement show up on the dashboard while you look at it
-      Homey.on('delivery_state', adopt);
+      Homey.on('delivery_state', announced);
 
       var shown = false;
       var show = function () {
@@ -598,19 +603,38 @@
 
       var done = function () { element('tile').dataset.refreshing = ''; };
 
-      Promise.resolve(homey.api('POST', '/refresh', {}))
-        .then(adopt, function (error) { console.error(error); })
+      Promise.resolve(homey.api('POST', '/refresh' + whose(), {}))
+        .then(answered, function (error) { console.error(error); })
         .then(done, done);
 
       return true;
     }
 
     function refresh() {
-      return homey.api('GET', '/state').then(adopt, function (error) {
+      return homey.api('GET', '/state' + whose()).then(answered, function (error) {
         // the state on screen is the last one the app confirmed, which beats
         // replacing it with an error over a poll that will be tried again
         console.error(error);
       });
+    }
+
+    // The account picked in the widget's settings, for the app to answer about.
+    function whose() {
+      var picked = settings.account && settings.account.id;
+      return picked ? '?account=' + encodeURIComponent(picked) : '';
+    }
+
+    // What the app answered the widget itself, which says whose it is.
+    function answered(data) {
+      if (data && typeof data == 'object' && data['account']) account = data['account'];
+      adopt(data);
+    }
+
+    // What the app announced to every widget, of which only this account's
+    // news is this widget's.
+    function announced(data) {
+      if (!data || typeof data != 'object' || data['account'] !== account) return;
+      adopt(data);
     }
 
     function adopt(data) {

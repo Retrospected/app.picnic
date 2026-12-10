@@ -1,5 +1,6 @@
 {
     "id": "delivery_announced_begin_time",
+    "deprecated": true,
     "title": {
       "en": "Start of the time frame when the delivery is announced",
       "nl": "Begin van het tijdsbestek van levering"

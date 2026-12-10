@@ -35,11 +35,11 @@ function settle() {
 }
 
 function trigger() {
-  return { registerRunListener() { return this; }, on() { }, trigger: async () => { }, getArgumentValues: async () => [] };
+  return { registerRunListener() { return this; }, registerArgumentAutocompleteListener() { return this; }, on() { }, trigger: async () => { }, getArgumentValues: async () => [] };
 }
 
 function card() {
-  return { registerRunListener() { return card(); }, registerAutocompleteListener() { return card(); }, getArgument() { return card(); } };
+  return { registerRunListener() { return card(); }, registerAutocompleteListener() { return card(); }, registerArgumentAutocompleteListener() { return card(); }, getArgument() { return card(); } };
 }
 
 // What the stand-in for Picnic answers, to each thing it is asked.
@@ -96,18 +96,18 @@ async function boot(picnic: StandIn) {
   // the real Picnic before its stand-in is in place
   app.onInit();
 
-  app.utils.getOrderStatus = async () => JSON.stringify(picnic.summary());
-  app.utils.getCart = async () => JSON.stringify(picnic.cart());
-  app.utils.getDelivery = async () => JSON.stringify(picnic.delivery ? picnic.delivery() : {});
+  app.account()!.utils.getOrderStatus = async () => JSON.stringify(picnic.summary());
+  app.account()!.utils.getCart = async () => JSON.stringify(picnic.cart());
+  app.account()!.utils.getDelivery = async () => JSON.stringify(picnic.delivery ? picnic.delivery() : {});
   // nothing paid yet, unless the test says so
-  app.utils.getWalletTransactions = async () => JSON.stringify(picnic.payments ? picnic.payments().map(payment => ({ id: payment.id, amount_in_cents: payment.amount_in_cents })) : []);
-  app.utils.getWalletTransaction = async (id: string) => JSON.stringify((picnic.payments ? picnic.payments() : []).find(payment => payment.id == id) || {});
+  app.account()!.utils.getWalletTransactions = async () => JSON.stringify(picnic.payments ? picnic.payments().map(payment => ({ id: payment.id, amount_in_cents: payment.amount_in_cents })) : []);
+  app.account()!.utils.getWalletTransaction = async (id: string) => JSON.stringify((picnic.payments ? picnic.payments() : []).find(payment => payment.id == id) || {});
   // no van assigned yet: Picnic answers with nothing
-  app.utils.getDeliveryPosition = async () => "";
+  app.account()!.utils.getDeliveryPosition = async () => "";
 
   // signed in, and the poll the app starts with
   settings["x-picnic-auth"] = "token";
-  await app.pollOrder();
+  await app.account()!.pollOrder();
   await settle();
 
   return { app, settings };
@@ -142,15 +142,15 @@ test('an order placed in the Picnic app between polls reaches the widget with it
   const { app, settings } = await boot({ summary: () => summary, cart: emptyCart });
 
   // what the dashboard showed before: yesterday's delivery done, nothing since
-  assert.strictEqual((await app.getDeliveryWidgetState()).state, "empty");
+  assert.strictEqual((await app.account()!.getDeliveryWidgetState()).state, "empty");
 
   // an order is placed in the Picnic app, and the last poll was a while ago
   summary = placedOrder();
   settings["order_checked_at"] = iso(-10 * MINUTE);
 
-  await app.getDeliveryWidgetState();
+  await app.account()!.getDeliveryWidgetState();
   await settle();
-  const state = await app.getDeliveryWidgetState();
+  const state = await app.account()!.getDeliveryWidgetState();
 
   try {
     assert.strictEqual(settings["order_status"], "groceries_ordered");
@@ -170,22 +170,22 @@ test('a cart that was just emptied has Picnic asked about orders right away', as
   const { app, settings } = await boot({ summary: () => summary, cart: () => cart });
 
   // the widget sees the full cart
-  await app.getDeliveryWidgetState();
+  await app.account()!.getDeliveryWidgetState();
   await settle();
-  assert.strictEqual((await app.getDeliveryWidgetState()).state, "cart");
+  assert.strictEqual((await app.account()!.getDeliveryWidgetState()).state, "cart");
 
   // it is checked out: the cart empties and an order appears, while the last
   // poll is recent enough not to be due by itself
   cart = emptyCart();
   summary = placedOrder();
   settings["order_checked_at"] = iso(-1 * MINUTE);
-  app._cart!["refreshedAt"] = 0;
+  app.account()!._cart!["refreshedAt"] = 0;
 
-  await app.getDeliveryWidgetState();
+  await app.account()!.getDeliveryWidgetState();
   await settle();
 
   try {
-    assert.strictEqual((await app.getDeliveryWidgetState()).state, "ordered");
+    assert.strictEqual((await app.account()!.getDeliveryWidgetState()).state, "ordered");
   } finally {
     await stop(app);
   }
@@ -198,9 +198,9 @@ test('Picnic is not asked about orders again within five minutes', async () => {
   settings["order_checked_at"] = iso(-1 * MINUTE);
   const before = asked;
 
-  await app.getDeliveryWidgetState();
+  await app.account()!.getDeliveryWidgetState();
   await settle();
-  await app.getDeliveryWidgetState();
+  await app.account()!.getDeliveryWidgetState();
   await settle();
 
   try {
@@ -235,9 +235,9 @@ test('a delivery comes to what was ordered less the deposit that went back, unti
   const { app, settings } = await boot({ summary: () => [], cart: emptyCart, delivery: deliveredOrder });
   justDelivered(settings);
 
-  await app.getDeliveryWidgetState();
+  await app.account()!.getDeliveryWidgetState();
   await settle();
-  const state = await app.getDeliveryWidgetState();
+  const state = await app.account()!.getDeliveryWidgetState();
 
   try {
     assert.strictEqual(state.state, "delivered");
@@ -257,13 +257,13 @@ test('a settled delivery comes to what was taken from the account, refunds and a
   const { app, settings } = await boot({ summary: () => [], cart: emptyCart, delivery: deliveredOrder, payments: () => payments });
   justDelivered(settings);
 
-  await app.getDeliveryWidgetState();
+  await app.account()!.getDeliveryWidgetState();
   await settle();
-  const state = await app.getDeliveryWidgetState();
+  const state = await app.account()!.getDeliveryWidgetState();
 
   try {
     assert.strictEqual(state.price, 51.89);
-    assert.strictEqual(app._charge!.transactionId, "t2");
+    assert.strictEqual(app.account()!._charge!.transactionId, "t2");
   } finally {
     await stop(app);
   }
@@ -273,7 +273,7 @@ test('the wallet is not asked about an order that has not been delivered', async
   var asked = 0;
   const { app } = await boot({ summary: placedOrder, cart: emptyCart, payments: () => { asked++; return []; } });
 
-  await app.getDeliveryWidgetState();
+  await app.account()!.getDeliveryWidgetState();
   await settle();
 
   try {
@@ -289,9 +289,9 @@ test('a widget asking for it fresh has the cart fetched once it is half a minute
   const { app } = await boot({ summary: () => [], cart: () => { asked++; return cart; } });
 
   // what the widget last saw: an empty cart, fetched a minute ago
-  await app.getDeliveryWidgetState();
+  await app.account()!.getDeliveryWidgetState();
   await settle();
-  app._cart!["refreshedAt"] = Date.now() - 60 * 1000;
+  app.account()!._cart!["refreshedAt"] = Date.now() - 60 * 1000;
   const before = asked;
 
   // then the cart is filled in Picnic's app
@@ -299,17 +299,17 @@ test('a widget asking for it fresh has the cart fetched once it is half a minute
 
   try {
     // five minutes have not passed, so an ordinary answer does not ask
-    assert.strictEqual((await app.getDeliveryWidgetState()).state, "empty");
+    assert.strictEqual((await app.account()!.getDeliveryWidgetState()).state, "empty");
     assert.strictEqual(asked, before);
 
     // a fresh one does, and waits for it
-    assert.strictEqual((await app.refreshDeliveryWidgetState()).state, "cart");
+    assert.strictEqual((await app.account()!.refreshDeliveryWidgetState()).state, "cart");
     assert.strictEqual(asked, before + 1);
 
     // and within half a minute of that, Picnic is left alone however often
     // it is asked for fresh
-    await app.refreshDeliveryWidgetState();
-    await app.refreshDeliveryWidgetState();
+    await app.account()!.refreshDeliveryWidgetState();
+    await app.account()!.refreshDeliveryWidgetState();
     assert.strictEqual(asked, before + 1);
   } finally {
     await stop(app);
@@ -324,7 +324,7 @@ test('a widget asking for it fresh has orders asked about once they are half a m
   const before = asked;
 
   try {
-    await app.refreshDeliveryWidgetState();
+    await app.account()!.refreshDeliveryWidgetState();
     assert.strictEqual(asked, before + 1);
   } finally {
     await stop(app);

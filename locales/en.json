@@ -58,6 +58,18 @@
                 "android-response": "Under Response Handling, choose not to show the response: the scripts do.",
                 "flow": "Scanning also fires the flow card \"Barcode scanned\", once the product is in your cart or could not be added. Its tokens say whether it worked and which product went in. A flow on that card should not add the product again: it is already in your cart."
             }
+        },
+        "accounts": {
+            "heading": "Picnic accounts",
+            "info": "Each account is followed on its own. Flow cards and the dashboard widget ask which account they are about; the cards without that question are about the first account.",
+            "label": "Account",
+            "name": "Name",
+            "name-placeholder": "For example: Anne",
+            "rename": "Rename",
+            "add": "Add account",
+            "remove": "Remove account",
+            "remove-confirm": "Remove this account from the app? Its login, its order status and its phone secret go with it, and flows about it stop working.",
+            "remove-last": "This is the only account. Sign in with another login instead."
         }
     },
     "tokens": {
@@ -135,5 +147,11 @@
             "ordered-short": "Ordered",
             "underway": "On its way"
         }
+    },
+    "errors": {
+        "account-gone": "That Picnic account is no longer in the app"
+    },
+    "flow": {
+        "any-account": "any account"
     }
 }

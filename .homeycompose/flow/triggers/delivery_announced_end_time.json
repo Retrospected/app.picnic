@@ -1,5 +1,6 @@
 {
     "id": "delivery_announced_end_time",
+    "deprecated": true,
     "title": {
       "en": "End of the time frame when the delivery is announced",
       "nl": "Einde van het tijdsbestek van levering"

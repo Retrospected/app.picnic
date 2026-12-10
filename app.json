@@ -62,6 +62,22 @@
     ]
   },
   "api": {
+    "accounts": {
+      "method": "GET",
+      "path": "/accounts"
+    },
+    "addAccount": {
+      "method": "POST",
+      "path": "/accounts"
+    },
+    "renameAccount": {
+      "method": "POST",
+      "path": "/accounts/rename"
+    },
+    "removeAccount": {
+      "method": "POST",
+      "path": "/accounts/remove"
+    },
     "login": {
       "method": "POST",
       "path": "/login"
@@ -107,7 +123,473 @@
   "flow": {
     "triggers": [
       {
+        "id": "account_barcode_webhook",
+        "title": {
+          "en": "Barcode scanned (webhook)",
+          "nl": "Barcode gescand (webhook)"
+        },
+        "titleFormatted": {
+          "en": "Barcode scanned (webhook) for [[account]]",
+          "nl": "Barcode gescand (webhook) voor [[account]]"
+        },
+        "hint": {
+          "en": "Triggers when a phone has sent a barcode to the app, once its product has been added to the cart or could not be.",
+          "nl": "Triggert wanneer een telefoon een barcode naar de app heeft gestuurd, zodra het product in het mandje zit of dat niet lukte."
+        },
+        "args": [
+          {
+            "name": "account",
+            "type": "autocomplete",
+            "title": {
+              "en": "Account",
+              "nl": "Account"
+            },
+            "placeholder": {
+              "en": "Picnic account",
+              "nl": "Picnic-account"
+            }
+          }
+        ],
+        "tokens": [
+          {
+            "name": "barcode",
+            "type": "string",
+            "title": {
+              "en": "Barcode",
+              "nl": "Barcode"
+            },
+            "example": "8710398526717"
+          },
+          {
+            "name": "success",
+            "type": "boolean",
+            "title": {
+              "en": "Added to cart",
+              "nl": "Toegevoegd aan mandje"
+            },
+            "example": true
+          },
+          {
+            "name": "product",
+            "type": "string",
+            "title": {
+              "en": "Product",
+              "nl": "Product"
+            },
+            "example": "Coca-Cola 1,5 L"
+          },
+          {
+            "name": "account",
+            "type": "string",
+            "title": {
+              "en": "Account",
+              "nl": "Account"
+            },
+            "example": "Picnic"
+          }
+        ]
+      },
+      {
+        "id": "account_delivery_announced",
+        "title": {
+          "en": "Delivery time has been announced",
+          "nl": "Bezorgmoment is bekend"
+        },
+        "titleFormatted": {
+          "en": "Delivery time has been announced for [[account]]",
+          "nl": "Bezorgmoment is bekend voor [[account]]"
+        },
+        "hint": {
+          "en": "Triggers as soon as Picnic publishes the estimated delivery window. This is usually several hours before the actual delivery.",
+          "nl": "Vuurt zodra Picnic het geschatte bezorgvenster bekendmaakt. Dat is meestal enkele uren vóór de bezorging zelf."
+        },
+        "args": [
+          {
+            "name": "account",
+            "type": "autocomplete",
+            "title": {
+              "en": "Account",
+              "nl": "Account"
+            },
+            "placeholder": {
+              "en": "Picnic account",
+              "nl": "Picnic-account"
+            }
+          }
+        ],
+        "tokens": [
+          {
+            "name": "eta_start",
+            "type": "string",
+            "title": {
+              "en": "eta begin"
+            },
+            "example": "20:25"
+          },
+          {
+            "name": "eta_end",
+            "type": "string",
+            "title": {
+              "en": "eta end"
+            },
+            "example": "20:45"
+          },
+          {
+            "name": "eta_date",
+            "type": "string",
+            "title": {
+              "en": "eta date"
+            },
+            "example": "2023-03-28"
+          },
+          {
+            "name": "account",
+            "type": "string",
+            "title": {
+              "en": "Account",
+              "nl": "Account"
+            },
+            "example": "Picnic"
+          }
+        ]
+      },
+      {
+        "id": "account_delivery_announced_begin_time",
+        "title": {
+          "en": "Start of the time frame when the delivery is announced",
+          "nl": "Begin van het tijdsbestek van levering"
+        },
+        "titleFormatted": {
+          "en": "Start of the time frame when the delivery is announced for [[account]]",
+          "nl": "Begin van het tijdsbestek van levering voor [[account]]"
+        },
+        "args": [
+          {
+            "name": "account",
+            "type": "autocomplete",
+            "title": {
+              "en": "Account",
+              "nl": "Account"
+            },
+            "placeholder": {
+              "en": "Picnic account",
+              "nl": "Picnic-account"
+            }
+          }
+        ],
+        "tokens": [
+          {
+            "name": "eta_start",
+            "type": "string",
+            "title": {
+              "en": "eta begin"
+            },
+            "example": "20:25"
+          },
+          {
+            "name": "eta_end",
+            "type": "string",
+            "title": {
+              "en": "eta end"
+            },
+            "example": "20:45"
+          },
+          {
+            "name": "eta_date",
+            "type": "string",
+            "title": {
+              "en": "eta date"
+            },
+            "example": "2023-03-28"
+          },
+          {
+            "name": "account",
+            "type": "string",
+            "title": {
+              "en": "Account",
+              "nl": "Account"
+            },
+            "example": "Picnic"
+          }
+        ]
+      },
+      {
+        "id": "account_delivery_announced_end_time",
+        "title": {
+          "en": "End of the time frame when the delivery is announced",
+          "nl": "Einde van het tijdsbestek van levering"
+        },
+        "titleFormatted": {
+          "en": "End of the time frame when the delivery is announced for [[account]]",
+          "nl": "Einde van het tijdsbestek van levering voor [[account]]"
+        },
+        "args": [
+          {
+            "name": "account",
+            "type": "autocomplete",
+            "title": {
+              "en": "Account",
+              "nl": "Account"
+            },
+            "placeholder": {
+              "en": "Picnic account",
+              "nl": "Picnic-account"
+            }
+          }
+        ],
+        "tokens": [
+          {
+            "name": "eta_start",
+            "type": "string",
+            "title": {
+              "en": "eta begin"
+            },
+            "example": "20:25"
+          },
+          {
+            "name": "eta_end",
+            "type": "string",
+            "title": {
+              "en": "eta end"
+            },
+            "example": "20:45"
+          },
+          {
+            "name": "eta_date",
+            "type": "string",
+            "title": {
+              "en": "eta date"
+            },
+            "example": "2023-03-28"
+          },
+          {
+            "name": "account",
+            "type": "string",
+            "title": {
+              "en": "Account",
+              "nl": "Account"
+            },
+            "example": "Picnic"
+          }
+        ]
+      },
+      {
+        "id": "account_delivery_soon",
+        "title": {
+          "en": "Groceries will be delivered soon",
+          "nl": "Boodschappen worden binnenkort geleverd"
+        },
+        "titleFormatted": {
+          "en": "Groceries for [[account]] will be delivered in [[minutes]] minutes",
+          "nl": "Boodschappen voor [[account]] worden over [[minutes]] minuten bezorgd"
+        },
+        "hint": {
+          "en": "Triggers the configured number of minutes before the start of the delivery window.",
+          "nl": "Vuurt het ingestelde aantal minuten vóór het begin van het bezorgvenster."
+        },
+        "args": [
+          {
+            "name": "account",
+            "type": "autocomplete",
+            "title": {
+              "en": "Account",
+              "nl": "Account"
+            },
+            "placeholder": {
+              "en": "Picnic account",
+              "nl": "Picnic-account"
+            }
+          },
+          {
+            "name": "minutes",
+            "type": "number",
+            "min": 1,
+            "max": 240,
+            "step": 1,
+            "value": 30,
+            "placeholder": {
+              "en": "minutes",
+              "nl": "minuten"
+            }
+          }
+        ],
+        "tokens": [
+          {
+            "name": "eta_start",
+            "type": "string",
+            "title": {
+              "en": "eta begin"
+            },
+            "example": "20:25"
+          },
+          {
+            "name": "eta_end",
+            "type": "string",
+            "title": {
+              "en": "eta end"
+            },
+            "example": "20:45"
+          },
+          {
+            "name": "eta_date",
+            "type": "string",
+            "title": {
+              "en": "eta date"
+            },
+            "example": "2023-03-28"
+          },
+          {
+            "name": "account",
+            "type": "string",
+            "title": {
+              "en": "Account",
+              "nl": "Account"
+            },
+            "example": "Picnic"
+          }
+        ]
+      },
+      {
+        "id": "account_groceries_delivered",
+        "title": {
+          "en": "Groceries have been delivered",
+          "nl": "Boodschappen zijn bezorgd"
+        },
+        "titleFormatted": {
+          "en": "Groceries have been delivered for [[account]]",
+          "nl": "Boodschappen zijn bezorgd voor [[account]]"
+        },
+        "args": [
+          {
+            "name": "account",
+            "type": "autocomplete",
+            "title": {
+              "en": "Account",
+              "nl": "Account"
+            },
+            "placeholder": {
+              "en": "Picnic account",
+              "nl": "Picnic-account"
+            }
+          }
+        ],
+        "tokens": [
+          {
+            "name": "delivery_time",
+            "type": "string",
+            "title": {
+              "en": "delivery time",
+              "nl": "bezorgtijd"
+            },
+            "example": "20:31"
+          },
+          {
+            "name": "eta_start",
+            "type": "string",
+            "title": {
+              "en": "eta begin"
+            },
+            "example": "20:25"
+          },
+          {
+            "name": "eta_end",
+            "type": "string",
+            "title": {
+              "en": "eta end"
+            },
+            "example": "20:45"
+          },
+          {
+            "name": "eta_date",
+            "type": "string",
+            "title": {
+              "en": "eta date"
+            },
+            "example": "2023-03-28"
+          },
+          {
+            "name": "account",
+            "type": "string",
+            "title": {
+              "en": "Account",
+              "nl": "Account"
+            },
+            "example": "Picnic"
+          }
+        ]
+      },
+      {
+        "id": "account_groceries_ordered",
+        "title": {
+          "en": "Groceries have been ordered",
+          "nl": "Boodschappen zijn besteld"
+        },
+        "titleFormatted": {
+          "en": "Groceries have been ordered for [[account]]",
+          "nl": "Boodschappen zijn besteld voor [[account]]"
+        },
+        "args": [
+          {
+            "name": "account",
+            "type": "autocomplete",
+            "title": {
+              "en": "Account",
+              "nl": "Account"
+            },
+            "placeholder": {
+              "en": "Picnic account",
+              "nl": "Picnic-account"
+            }
+          }
+        ],
+        "tokens": [
+          {
+            "name": "price",
+            "type": "number",
+            "title": {
+              "en": "price",
+              "nl": "prijs"
+            },
+            "example": 25
+          },
+          {
+            "name": "eta_start",
+            "type": "string",
+            "title": {
+              "en": "eta begin"
+            },
+            "example": "20:05"
+          },
+          {
+            "name": "eta_end",
+            "type": "string",
+            "title": {
+              "en": "eta end"
+            },
+            "example": "21:05"
+          },
+          {
+            "name": "eta_date",
+            "type": "string",
+            "title": {
+              "en": "eta date"
+            },
+            "example": "2023-03-28"
+          },
+          {
+            "name": "account",
+            "type": "string",
+            "title": {
+              "en": "Account",
+              "nl": "Account"
+            },
+            "example": "Picnic"
+          }
+        ]
+      },
+      {
         "id": "barcode_webhook",
+        "deprecated": true,
         "title": {
           "en": "Barcode scanned (webhook)",
           "nl": "Barcode gescand (webhook)"
@@ -148,6 +630,7 @@
       },
       {
         "id": "delivery_announced",
+        "deprecated": true,
         "title": {
           "en": "Delivery time has been announced",
           "nl": "Bezorgmoment is bekend"
@@ -185,6 +668,7 @@
       },
       {
         "id": "delivery_announced_begin_time",
+        "deprecated": true,
         "title": {
           "en": "Start of the time frame when the delivery is announced",
           "nl": "Begin van het tijdsbestek van levering"
@@ -218,6 +702,7 @@
       },
       {
         "id": "delivery_announced_end_time",
+        "deprecated": true,
         "title": {
           "en": "End of the time frame when the delivery is announced",
           "nl": "Einde van het tijdsbestek van levering"
@@ -251,6 +736,7 @@
       },
       {
         "id": "delivery_soon",
+        "deprecated": true,
         "title": {
           "en": "Groceries will be delivered soon",
           "nl": "Boodschappen worden binnenkort geleverd"
@@ -306,6 +792,7 @@
       },
       {
         "id": "groceries_delivered",
+        "deprecated": true,
         "title": {
           "en": "Groceries have been delivered",
           "nl": "Boodschappen zijn bezorgd"
@@ -348,6 +835,7 @@
       },
       {
         "id": "groceries_ordered",
+        "deprecated": true,
         "title": {
           "en": "Groceries have been ordered",
           "nl": "Boodschappen zijn besteld"
@@ -391,7 +879,37 @@
     ],
     "conditions": [
       {
+        "id": "account_groceries_ordered",
+        "title": {
+          "en": "Groceries !{{have been|have not been}} ordered",
+          "nl": "Boodschappen !{{zijn besteld|zijn niet besteld}}"
+        },
+        "titleFormatted": {
+          "en": "Groceries !{{have been|have not been}} ordered for [[account]]",
+          "nl": "Boodschappen !{{zijn besteld|zijn niet besteld}} voor [[account]]"
+        },
+        "hint": {
+          "en": "Check if there is an active order.",
+          "nl": "Kijk of er een actieve bestelling is."
+        },
+        "args": [
+          {
+            "name": "account",
+            "type": "autocomplete",
+            "title": {
+              "en": "Account",
+              "nl": "Account"
+            },
+            "placeholder": {
+              "en": "Picnic account",
+              "nl": "Picnic-account"
+            }
+          }
+        ]
+      },
+      {
         "id": "groceries_ordered",
+        "deprecated": true,
         "title": {
           "en": "Groceries !{{have been|have not been}} ordered",
           "nl": "Boodschappen !{{zijn besteld|zijn niet besteld}}"
@@ -404,7 +922,136 @@
     ],
     "actions": [
       {
+        "id": "account_add_product",
+        "title": {
+          "en": "Add a product",
+          "nl": "Voeg een product toe"
+        },
+        "titleFormatted": {
+          "en": "Add product [[product]] to the cart of [[account]]",
+          "nl": "Voeg product [[product]] toe aan het mandje van [[account]]"
+        },
+        "args": [
+          {
+            "name": "account",
+            "type": "autocomplete",
+            "title": {
+              "en": "Account",
+              "nl": "Account"
+            },
+            "placeholder": {
+              "en": "Picnic account",
+              "nl": "Picnic-account"
+            }
+          },
+          {
+            "name": "product",
+            "type": "text",
+            "placeholder": {
+              "en": "bananas",
+              "nl": "bananen"
+            }
+          }
+        ]
+      },
+      {
+        "id": "account_add_product_barcode",
+        "title": {
+          "en": "Add product by barcode",
+          "nl": "Voeg product toe via barcode"
+        },
+        "titleFormatted": {
+          "en": "Add product with barcode [[barcode]] to the cart of [[account]]",
+          "nl": "Voeg product met barcode [[barcode]] toe aan het mandje van [[account]]"
+        },
+        "hint": {
+          "en": "Looks the barcode up in Open Food Facts and adds the matching product to your Picnic cart",
+          "nl": "Zoekt de barcode op in Open Food Facts en voegt het bijbehorende product toe aan je Picnic-mandje"
+        },
+        "args": [
+          {
+            "name": "account",
+            "type": "autocomplete",
+            "title": {
+              "en": "Account",
+              "nl": "Account"
+            },
+            "placeholder": {
+              "en": "Picnic account",
+              "nl": "Picnic-account"
+            }
+          },
+          {
+            "name": "barcode",
+            "type": "text",
+            "placeholder": {
+              "en": "8710398526717",
+              "nl": "8710398526717"
+            }
+          }
+        ]
+      },
+      {
+        "id": "account_add_random_recipy",
+        "title": {
+          "en": "Add a random recipe",
+          "nl": "Voeg willekeurig recept toe"
+        },
+        "titleFormatted": {
+          "en": "Add a random recipe to the cart of [[account]]",
+          "nl": "Voeg een willekeurig recept toe aan het mandje van [[account]]"
+        },
+        "args": [
+          {
+            "name": "account",
+            "type": "autocomplete",
+            "title": {
+              "en": "Account",
+              "nl": "Account"
+            },
+            "placeholder": {
+              "en": "Picnic account",
+              "nl": "Picnic-account"
+            }
+          }
+        ]
+      },
+      {
+        "id": "account_add_recipy",
+        "title": {
+          "en": "Add a recipe",
+          "nl": "Voeg recept toe"
+        },
+        "titleFormatted": {
+          "en": "Add recipe [[recipy]] to the cart of [[account]]",
+          "nl": "Voeg recept [[recipy]] toe aan het mandje van [[account]]"
+        },
+        "args": [
+          {
+            "name": "account",
+            "type": "autocomplete",
+            "title": {
+              "en": "Account",
+              "nl": "Account"
+            },
+            "placeholder": {
+              "en": "Picnic account",
+              "nl": "Picnic-account"
+            }
+          },
+          {
+            "name": "recipy",
+            "type": "autocomplete",
+            "placeholder": {
+              "en": "recipe",
+              "nl": "recept"
+            }
+          }
+        ]
+      },
+      {
         "id": "add_product",
+        "deprecated": true,
         "title": {
           "en": "Add a product",
           "nl": "Voeg een product toe"
@@ -426,6 +1073,7 @@
       },
       {
         "id": "add_product_barcode",
+        "deprecated": true,
         "title": {
           "en": "Add product by barcode",
           "nl": "Voeg product toe via barcode"
@@ -451,6 +1099,7 @@
       },
       {
         "id": "add_random_recipy",
+        "deprecated": true,
         "title": {
           "en": "Add a random recipe",
           "nl": "Voeg willekeurig recept toe"
@@ -458,6 +1107,7 @@
       },
       {
         "id": "add_recipy",
+        "deprecated": true,
         "title": {
           "en": "Add a recipe",
           "nl": "Voeg recept toe"
@@ -487,6 +1137,18 @@
       },
       "height": 188,
       "settings": [
+        {
+          "id": "account",
+          "type": "autocomplete",
+          "title": {
+            "en": "Picnic account",
+            "nl": "Picnic-account"
+          },
+          "hint": {
+            "en": "Which account the widget shows. Without one, it shows the first account.",
+            "nl": "Welk account de widget laat zien. Zonder keuze is dat het eerste account."
+          }
+        },
         {
           "id": "show_price",
           "type": "checkbox",

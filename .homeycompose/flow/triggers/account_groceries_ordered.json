@@ -1,0 +1,69 @@
+{
+  "id": "account_groceries_ordered",
+  "title": {
+    "en": "Groceries have been ordered",
+    "nl": "Boodschappen zijn besteld"
+  },
+  "titleFormatted": {
+    "en": "Groceries have been ordered for [[account]]",
+    "nl": "Boodschappen zijn besteld voor [[account]]"
+  },
+  "args": [
+    {
+      "name": "account",
+      "type": "autocomplete",
+      "title": {
+        "en": "Account",
+        "nl": "Account"
+      },
+      "placeholder": {
+        "en": "Picnic account",
+        "nl": "Picnic-account"
+      }
+    }
+  ],
+  "tokens": [
+    {
+      "name": "price",
+      "type": "number",
+      "title": {
+        "en": "price",
+        "nl": "prijs"
+      },
+      "example": 25
+    },
+    {
+      "name": "eta_start",
+      "type": "string",
+      "title": {
+        "en": "eta begin"
+      },
+      "example": "20:05"
+    },
+    {
+      "name": "eta_end",
+      "type": "string",
+      "title": {
+        "en": "eta end"
+      },
+      "example": "21:05"
+    },
+    {
+      "name": "eta_date",
+      "type": "string",
+      "title": {
+        "en": "eta date"
+      },
+      "example": "2023-03-28"
+    },
+    {
+      "name": "account",
+      "type": "string",
+      "title": {
+        "en": "Account",
+        "nl": "Account"
+      },
+      "example": "Picnic"
+    }
+  ]
+}

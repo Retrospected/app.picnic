@@ -58,6 +58,18 @@
                 "android-response": "Kies onder Response Handling om het antwoord niet te tonen: dat doen de scripts.",
                 "flow": "Scannen laat ook de flowkaart \"Barcode gescand\" afgaan, zodra het product in je mandje zit of niet kon worden toegevoegd. De tokens zeggen of het lukte en welk product erin ging. Voeg in een flow op die kaart het product niet nog een keer toe: het zit al in je mandje."
             }
+        },
+        "accounts": {
+            "heading": "Picnic-accounts",
+            "info": "Elk account wordt apart gevolgd. Flowkaarten en de dashboardwidget vragen over welk account ze gaan; de kaarten zonder die vraag gaan over het eerste account.",
+            "label": "Account",
+            "name": "Naam",
+            "name-placeholder": "Bijvoorbeeld: Anne",
+            "rename": "Hernoemen",
+            "add": "Account toevoegen",
+            "remove": "Account verwijderen",
+            "remove-confirm": "Dit account uit de app verwijderen? De login, de bestelstatus en het secret voor je telefoon gaan mee, en flows over dit account werken niet meer.",
+            "remove-last": "Dit is het enige account. Log in plaats daarvan in met een andere login."
         }
     },
     "tokens": {
@@ -135,5 +147,11 @@
             "ordered-short": "Besteld",
             "underway": "Onderweg"
         }
+    },
+    "errors": {
+        "account-gone": "Dat Picnic-account staat niet meer in de app"
+    },
+    "flow": {
+        "any-account": "elk account"
     }
 }

@@ -1,5 +1,6 @@
 {
     "id": "groceries_ordered",
+    "deprecated": true,
     "title": {
       "en": "Groceries have been ordered",
       "nl": "Boodschappen zijn besteld"
