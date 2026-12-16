@@ -1,6 +1,5 @@
 {
     "id": "delivery_announced",
-    "deprecated": true,
     "title": {
       "en": "Delivery time has been announced",
       "nl": "Bezorgmoment is bekend"
@@ -33,6 +32,15 @@
           "en": "eta date"
         },
         "example": "2023-03-28"
+      },
+      {
+        "name": "account",
+        "type": "string",
+        "title": {
+          "en": "Account",
+          "nl": "Account"
+        },
+        "example": "Picnic"
       }
     ]
 }

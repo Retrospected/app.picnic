@@ -61,7 +61,7 @@
         },
         "accounts": {
             "heading": "Picnic-accounts",
-            "info": "Elk account wordt apart gevolgd. Flowkaarten en de dashboardwidget vragen over welk account ze gaan; de kaarten zonder die vraag gaan over het eerste account.",
+            "info": "Elk account wordt apart gevolgd. Triggers vuren voor elk account en zeggen in het token Account om welk account het gaat. Acties en condities hebben een optionele accountkeuze; leeg betekent het eerste account.",
             "label": "Account",
             "name": "Naam",
             "name-placeholder": "Bijvoorbeeld: Anne",
@@ -150,8 +150,5 @@
     },
     "errors": {
         "account-gone": "Dat Picnic-account staat niet meer in de app"
-    },
-    "flow": {
-        "any-account": "elk account"
     }
 }

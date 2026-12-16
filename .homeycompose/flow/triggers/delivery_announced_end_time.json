@@ -1,6 +1,5 @@
 {
     "id": "delivery_announced_end_time",
-    "deprecated": true,
     "title": {
       "en": "End of the time frame when the delivery is announced",
       "nl": "Einde van het tijdsbestek van levering"
@@ -29,6 +28,15 @@
           "en": "eta date"
         },
         "example": "2023-03-28"
+      },
+      {
+        "name": "account",
+        "type": "string",
+        "title": {
+          "en": "Account",
+          "nl": "Account"
+        },
+        "example": "Picnic"
       }
     ]
 }

@@ -1,8 +1,23 @@
 {
     "id": "add_random_recipy",
-    "deprecated": true,
     "title": {
       "en": "Add a random recipe",
       "nl": "Voeg willekeurig recept toe"
-    }
+    },
+    "titleFormatted": { "en": "Add a random recipe to the cart of [[account]]", "nl": "Voeg een willekeurig recept toe aan het mandje van [[account]]" },
+    "args": [
+      {
+        "name": "account",
+        "type": "autocomplete",
+        "required": false,
+        "title": {
+          "en": "Account",
+          "nl": "Account"
+        },
+        "placeholder": {
+          "en": "the first account",
+          "nl": "het eerste account"
+        }
+      }
+    ]
 }

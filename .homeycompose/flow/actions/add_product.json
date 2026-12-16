@@ -1,11 +1,10 @@
 {
     "id": "add_product",
-    "deprecated": true,
     "title": {
       "en": "Add a product",
       "nl": "Voeg een product toe"
     },
-    "titleFormatted": { "en": "Add product [[product]]", "nl": "Voeg product [[product]] toe" },
+    "titleFormatted": { "en": "Add product [[product]] to the cart of [[account]]", "nl": "Voeg product [[product]] toe aan het mandje van [[account]]" },
     "args": [
       {
         "name": "product",
@@ -13,6 +12,19 @@
         "placeholder": {
           "en": "bananas",
           "nl": "bananen"
+        }
+      },
+      {
+        "name": "account",
+        "type": "autocomplete",
+        "required": false,
+        "title": {
+          "en": "Account",
+          "nl": "Account"
+        },
+        "placeholder": {
+          "en": "the first account",
+          "nl": "het eerste account"
         }
       }
     ]

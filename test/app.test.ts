@@ -35,7 +35,7 @@ function settle() {
 }
 
 function trigger() {
-  return { registerRunListener() { return this; }, registerArgumentAutocompleteListener() { return this; }, on() { }, trigger: async () => { }, getArgumentValues: async () => [] };
+  return { registerRunListener() { return this; }, on() { }, trigger: async () => { }, getArgumentValues: async () => [] };
 }
 
 function card() {

@@ -1,6 +1,6 @@
 // Boots the real app.ts with two Picnic accounts against a stub of Homey and
-// of Picnic, to test what having more than one changes: which flow cards fire
-// for which account, what the tokens are called, whose cart a phone's barcode
+// of Picnic, to test what having more than one changes: what the flow cards
+// say about which account, what the tokens are called, whose cart a phone's barcode
 // goes in and which account a dashboard widget is about.
 import test, { mock } from 'node:test';
 import assert from 'node:assert';
@@ -70,8 +70,9 @@ async function boot() {
     getArgumentValues: async () => []
   });
 
-  const card = (): any => ({
-    registerRunListener() { return card(); },
+  // the action and condition cards, whose run listeners are kept to be run
+  const card = (id?: string): any => ({
+    registerRunListener(listener: Listener) { if (id) seen.listeners[id] = listener; return card(); },
     registerAutocompleteListener() { return card(); },
     registerArgumentAutocompleteListener() { return card(); },
     getArgument() { return card(); }
@@ -97,8 +98,8 @@ async function boot() {
       },
       unregisterToken: async (token: { id: string }) => { delete seen.tokens[token.id]; },
       getTriggerCard: (id: string) => trigger(id),
-      getConditionCard: () => card(),
-      getActionCard: () => card()
+      getConditionCard: (id: string) => card("condition:" + id),
+      getActionCard: (id: string) => card("action:" + id)
     },
     api: { realtime: async (event: string, payload: any) => { seen.realtime.push(payload); } },
     notifications: { createNotification: async () => { } }
@@ -137,7 +138,7 @@ function placedOrder() {
   }]);
 }
 
-test('an order on the added account fires the cards that ask which account, and not the cards of old', async () => {
+test('an order on the added account fires the trigger with its name as the account token', async () => {
   const { app, settings, seen } = await boot();
 
   try {
@@ -145,10 +146,9 @@ test('an order on the added account fires the cards that ask which account, and 
     anne.utils.getOrderStatus = async () => placedOrder();
     await anne.pollOrder();
 
-    assert.deepStrictEqual(seen.fired.map(fired => fired.card), ["account_groceries_ordered"]);
+    assert.deepStrictEqual(seen.fired.map(fired => fired.card), ["groceries_ordered"]);
     assert.strictEqual(seen.fired[0].tokens.account, "Anne");
     assert.strictEqual(seen.fired[0].tokens.price, 45.12);
-    assert.deepStrictEqual(seen.fired[0].state, { account: "a1" });
 
     // written down for Anne, and the first account still has nothing ordered
     assert.strictEqual(settings["account.a1.order_status"], "groceries_ordered");
@@ -158,7 +158,7 @@ test('an order on the added account fires the cards that ask which account, and 
   }
 });
 
-test('an order on the account of old fires its card of old as well, as it always did', async () => {
+test('an order on the first account fires the same trigger, as it always did', async () => {
   const { app, seen } = await boot();
 
   try {
@@ -168,32 +168,60 @@ test('an order on the account of old fires its card of old as well, as it always
     first.utils.getOrderStatus = async () => placedOrder();
     await first.pollOrder();
 
-    assert.deepStrictEqual(seen.fired.map(fired => fired.card).sort(), ["account_groceries_ordered", "groceries_ordered"]);
-    const old = seen.fired.find(fired => fired.card == "groceries_ordered")!;
-    assert.strictEqual(old.tokens.account, undefined, "the card of old has no account token");
+    assert.deepStrictEqual(seen.fired.map(fired => [fired.card, fired.tokens.account]), [["groceries_ordered", "Stefan"]]);
   } finally {
     await stop(app);
   }
 });
 
-test('a flow on a card that asks which account runs for that account, or for any', async () => {
+test('a card that names no account is about the first one, and one that names a removed account fails', async () => {
   const { app, seen } = await boot();
 
   try {
-    const ordered = seen.listeners["account_groceries_ordered"];
-    assert.strictEqual(ordered({ account: { id: "a1", name: "Anne" } }, { account: "a1" }), true);
-    assert.strictEqual(ordered({ account: { id: "default", name: "Stefan" } }, { account: "a1" }), false);
-    assert.strictEqual(ordered({ account: { id: "*", name: "any account" } }, { account: "a1" }), true);
-
-    // and the head start still has to match for the delivered soon card
-    const soon = seen.listeners["account_delivery_soon"];
-    assert.strictEqual(soon({ account: { id: "a1" }, minutes: 30 }, { account: "a1", minutes: 30 }), true);
-    assert.strictEqual(soon({ account: { id: "a1" }, minutes: 15 }, { account: "a1", minutes: 30 }), false);
-
-    // an account that was removed is a flow that cannot do what it says
+    // what a flow from before there could be more accounts hands over
+    assert.strictEqual(app.accountFor(undefined).id, "default");
+    assert.strictEqual(app.accountFor({}).id, "default");
+    assert.strictEqual(app.accountFor({ id: "a1", name: "Anne" }).id, "a1");
     assert.throws(() => app.accountFor({ id: "gone" }), /errors.account-gone/);
-    assert.deepStrictEqual(app.accountChoices("", true).map(choice => choice.id), ["*", "default", "a1"]);
-    assert.deepStrictEqual(app.accountChoices("ANN", false).map(choice => choice.id), ["a1"]);
+
+    assert.deepStrictEqual(app.accountChoices("").map(choice => choice.id), ["default", "a1"]);
+    assert.deepStrictEqual(app.accountChoices("ANN").map(choice => choice.id), ["a1"]);
+
+    // the delivered soon card goes on matching its head start, whoever's delivery it is
+    const soon = seen.listeners["delivery_soon"];
+    assert.strictEqual(soon({ minutes: 30 }, { minutes: 30 }), true);
+    assert.strictEqual(soon({ minutes: 15 }, { minutes: 30 }), false);
+  } finally {
+    await stop(app);
+  }
+});
+
+test('an action without an account fills the first cart, and one that names an account fills that one', async () => {
+  const { app, seen } = await boot();
+
+  try {
+    const added: string[] = [];
+    app.accountList().forEach(account => {
+      account.utils.searchItem = async (term: string, callback: (result: string | Error) => void) => callback("s1");
+      account.utils.addItemToCart = async (productId: string, callback: (result: string | Error) => void) => {
+        added.push(account.id);
+        callback("Bananas");
+      };
+    });
+
+    const addProduct = seen.listeners["action:add_product"];
+    // a flow from before there could be more accounts has no account argument at all
+    await addProduct({ product: "bananas" }, {});
+    await addProduct({ product: "bananas", account: { id: "a1", name: "Anne" } }, {});
+    assert.deepStrictEqual(added, ["default", "a1"]);
+
+    await assert.rejects(addProduct({ product: "bananas", account: { id: "gone", name: "Gone" } }, {}), /errors.account-gone/);
+
+    // the condition reads the order of the account it names
+    app.homey.settings.set("account.a1.order_status", "groceries_ordered");
+    const ordered = seen.listeners["condition:groceries_ordered"];
+    assert.strictEqual(await ordered({}, {}), false);
+    assert.strictEqual(await ordered({ account: { id: "a1", name: "Anne" } }, {}), true);
   } finally {
     await stop(app);
   }
@@ -294,7 +322,7 @@ test('the secret a phone sends says whose cart its barcode goes in', async () =>
     await api.barcodeWebhook({ homey, body: { barcode: "5449000000996", secret: stefans }, query: {} });
     assert.deepStrictEqual(added, ["a1", "default"]);
 
-    const scanned = seen.fired.filter(fired => fired.card == "account_barcode_webhook").map(fired => fired.tokens.account);
+    const scanned = seen.fired.filter(fired => fired.card == "barcode_webhook").map(fired => fired.tokens.account);
     assert.deepStrictEqual(scanned, ["Anne", "Stefan"]);
 
     await assert.rejects(api.barcodeWebhook({ homey, body: { barcode: "5449000000996", secret: "wrong" }, query: {} }),

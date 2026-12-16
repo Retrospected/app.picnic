@@ -26,14 +26,11 @@ const TOKENS: { name: TokenName, id: string, type: 'string' | 'number', title: s
   { name: 'orderDeliveryEndWindow', id: 'order_deliveryendwindow', type: 'string', title: 'tokens.delivery.endwindow' }
 ];
 
-// The trigger cards. Each comes twice: as it always was, which is about the
-// account that was there before there could be more and is kept for the flows
-// built on it, and with "account_" in front, which asks which account.
+// The trigger cards. Each fires for every account, and hands the flow the
+// name of the account it fired for, so a flow built when there was only one
+// account goes on working, and a flow that cares can tell them apart.
 const TRIGGERS = ['groceries_ordered', 'delivery_announced', 'delivery_soon', 'groceries_delivered',
   'delivery_announced_begin_time', 'delivery_announced_end_time', 'barcode_webhook'];
-
-// What a trigger card's account argument holds for "any account".
-const ANY_ACCOUNT = '*';
 
 // What an account argument holds, as Homey stores what autocomplete offered.
 interface AccountArgument {
@@ -52,8 +49,7 @@ class Picnic extends Homey.App {
   declare conditions: Conditions;
 
   declare _accounts: Map<string, Account>;
-  declare _legacyTriggers: Record<string, Homey.FlowCardTrigger>;
-  declare _accountTriggers: Record<string, Homey.FlowCardTrigger>;
+  declare _triggers: Record<string, Homey.FlowCardTrigger>;
   declare _tokens: Homey.FlowToken[];
   declare _tokensMade: Promise<void> | undefined;
 
@@ -103,10 +99,10 @@ class Picnic extends Homey.App {
   }
 
   /**
-   * One account, by its id. Without an id, the account the cards of old, the
-   * old settings page and a dashboard widget nobody picked an account for are
-   * about: the one that was there before there could be more, or when that was
-   * removed, the first one there is.
+   * One account, by its id. Without an id, the account that a flow card,
+   * a request or a dashboard widget that names none is about: the one that was
+   * there before there could be more, or when that was removed, the first one
+   * there is.
    *
    * @returns the account, or null when there is no such account
    */
@@ -116,35 +112,28 @@ class Picnic extends Homey.App {
     return this._accounts.get(DEFAULT_ACCOUNT) || this.accountList()[0] || null;
   }
 
-  // The account a flow card's account argument points at. One that has since
-  // been removed is a flow that cannot do what it says, which it should show.
+  // The account a flow card's account argument points at. The argument is
+  // optional, so that the flows from before there could be more accounts go
+  // on working: left empty, it is the first account. One that has since been
+  // removed is a flow that cannot do what it says, which it should show.
   accountFor(argument: unknown): Account {
     const id = argument && typeof argument == 'object' ? (argument as AccountArgument).id : undefined;
-    const account = typeof id === 'string' ? this._accounts.get(id) : undefined;
+    const account = typeof id === 'string' && id !== '' ? this._accounts.get(id) : this.account();
 
     if (!account) throw new Error(this.homey.__('errors.account-gone'));
     return account;
   }
 
-  // What the account argument of a card offers: every account, and for a
-  // trigger "any account" before them.
-  accountChoices(query: string, any: boolean): { id: string, name: string, description?: string }[] {
+  // What the account argument of a card or the widget offers: every account.
+  accountChoices(query: string): { id: string, name: string, description?: string }[] {
     const choices: { id: string, name: string, description?: string }[] = this.accountList().map(account => ({
       id: account.id,
       name: account.name,
       description: account.settings.get("username") || undefined
     }));
 
-    if (any) choices.unshift({ id: ANY_ACCOUNT, name: this.homey.__('flow.any-account') });
-
     const wanted = String(query || "").toLowerCase();
     return choices.filter(choice => choice.name.toLowerCase().indexOf(wanted) != -1);
-  }
-
-  // Whether a trigger card's account argument is about this account.
-  _isAbout(argument: unknown, accountId: unknown): boolean {
-    const id = argument && typeof argument == 'object' ? (argument as AccountArgument).id : undefined;
-    return id === ANY_ACCOUNT || (typeof id === 'string' && id === accountId);
   }
 
   async addAccount(name: unknown): Promise<AccountEntry> {
@@ -232,65 +221,38 @@ class Picnic extends Homey.App {
   async _initFlowTriggers() {
     this.debug("INIT Triggers")
 
-    this._legacyTriggers = {};
-    this._accountTriggers = {};
+    this._triggers = {};
 
     TRIGGERS.forEach(id => {
-      // the card of old knows nothing of accounts: it is only ever fired for
-      // the one account it is about
-      this._legacyTriggers[id] = this._triggerCard(id, id == 'delivery_soon'
+      this._triggers[id] = this._triggerCard(id, id == 'delivery_soon'
         ? (args, state) => args.minutes === state.minutes
         : undefined);
-
-      const card = this._triggerCard('account_' + id, (args, state) =>
-        this._isAbout(args.account, state.account) && (id != 'delivery_soon' || args.minutes === state.minutes));
-
-      card.registerArgumentAutocompleteListener('account', query => this.accountChoices(query, true));
-      this._accountTriggers[id] = card;
     });
 
     // fired when a flow using this card is saved
-    const replan = () => {
+    this._triggers['delivery_soon'].on('update', () => {
       this.accountList().forEach(account => account.rescheduleDeliverySoon().catch(error => this.homey.error(error)));
-    };
-    this._legacyTriggers['delivery_soon'].on('update', replan);
-    this._accountTriggers['delivery_soon'].on('update', replan);
+    });
   }
 
   /**
-   * Fires a trigger for an account: the card that asks which account, and when
-   * it is the account the cards of old are about, the card of old as well.
+   * Fires a trigger for an account, with the account's name as a token.
    *
-   * @param id the trigger, as the card of old is called
+   * @param id the trigger card
    * @param account what it happened to
    * @param tokens what the flow is handed, besides the account's name
-   * @param state what the card's run listener decides on, besides the account
+   * @param state what the card's run listener decides on
    */
   async fireTrigger(id: string, account: Account, tokens: PicnicJson, state?: PicnicJson) {
-    const fired: Promise<unknown>[] = [
-      this._accountTriggers[id].trigger(Object.assign({}, tokens, { 'account': account.name }), Object.assign({}, state, { 'account': account.id }))
-    ];
-
-    if (this.account() === account) fired.push(this._legacyTriggers[id].trigger(tokens, state || {}));
-
-    await Promise.all(fired);
+    await this._triggers[id].trigger(Object.assign({}, tokens, { 'account': account.name }), state || {});
   }
 
-  // The head starts the "delivered soon" flows about this account ask for,
-  // each once: one job is planned for each, and the run listeners sort out
-  // which flows it is for.
+  // The head starts the "delivered soon" flows ask for, each once: one job is
+  // planned for each, and the run listener sorts out which flows it is for.
+  // Every account's delivery is announced to every such flow.
   async deliverySoonMinutes(account: Account): Promise<number[]> {
-    const wanted: number[] = [];
-
-    if (this.account() === account) {
-      (await this._legacyTriggers['delivery_soon'].getArgumentValues()).forEach((args: PicnicJson) => wanted.push(args["minutes"]));
-    }
-
-    (await this._accountTriggers['delivery_soon'].getArgumentValues()).forEach((args: PicnicJson) => {
-      if (this._isAbout(args["account"], account.id)) wanted.push(args["minutes"]);
-    });
-
-    return [...new Set(wanted)];
+    const values: PicnicJson[] = await this._triggers['delivery_soon'].getArgumentValues();
+    return [...new Set(values.map(args => args["minutes"] as number))];
   }
 
   // Fires the "barcode scanned" card for a barcode that came in via the
@@ -311,11 +273,11 @@ class Picnic extends Homey.App {
   }
 
   // The dashboard widget asks which account it is about, out of these. One
-  // nobody picked an account for is about the account the cards of old are.
+  // nobody picked an account for is about the first account.
   _initWidget() {
     try {
       this.homey.dashboards.getWidget('delivery')
-        .registerSettingAutocompleteListener('account', query => this.accountChoices(query, false));
+        .registerSettingAutocompleteListener('account', query => this.accountChoices(query));
     } catch (exception) {
       // a Homey without dashboards has no widget to ask
       this.info("The widget's account setting could not be offered: " + describeError(exception));

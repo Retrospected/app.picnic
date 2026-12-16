@@ -61,7 +61,7 @@
         },
         "accounts": {
             "heading": "Picnic accounts",
-            "info": "Each account is followed on its own. Flow cards and the dashboard widget ask which account they are about; the cards without that question are about the first account.",
+            "info": "Each account is followed on its own. Triggers fire for every account and say which in the Account token. Actions and conditions have an optional account to choose; left empty, they are about the first account.",
             "label": "Account",
             "name": "Name",
             "name-placeholder": "For example: Anne",
@@ -150,8 +150,5 @@
     },
     "errors": {
         "account-gone": "That Picnic account is no longer in the app"
-    },
-    "flow": {
-        "any-account": "any account"
     }
 }

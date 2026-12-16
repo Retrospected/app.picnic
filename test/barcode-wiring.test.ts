@@ -91,7 +91,7 @@ function fakeHomey(found: Record<string, string>) {
       account: (id?: string) => (!id || id === account.id ? account : null),
       accountList: () => [account],
       accountFor: (argument: any) => {
-        if (argument && argument.id === account.id) return account;
+        if (!argument || !argument.id || argument.id === account.id) return account;
         throw new Error("errors.account-gone");
       },
       accountChoices: () => [{ id: account.id, name: account.name }]
@@ -303,7 +303,7 @@ test('app.json declares the card, the trigger and the API routes, and app.ts reg
 
   const trigger = app.flow.triggers.find((c: any) => c.id === 'barcode_webhook');
   assert.deepStrictEqual(trigger.tokens.map((t: any) => [t.name, t.type]),
-    [['barcode', 'string'], ['success', 'boolean'], ['product', 'string']]);
+    [['barcode', 'string'], ['success', 'boolean'], ['product', 'string'], ['account', 'string']]);
 
   // app.json is generated from .homeycompose, and the two must say the same
   const compose = JSON.parse(fs.readFileSync(path.join(root, '.homeycompose', 'app.json'), 'utf8'));

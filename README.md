@@ -12,7 +12,7 @@ After installing the app, login using your Picnic account via the app settings. 
 
 A household where everyone orders on their own Picnic account, or a Dutch and a German one, can add each of them under "Picnic accounts" in the app settings. Each account signs in, polls and is followed on its own, and gets its own secret for scanning barcodes with a phone: the secret a phone sends decides whose cart the product goes in.
 
-The flow cards ask which account they are about. A trigger can also be set to "any account", and then hands the account's name to the flow as a token. The cards from before there could be more accounts keep working for the first account, but are no longer offered for new flows. The dashboard widget has a "Picnic account" setting; one without it shows the first account.
+Every trigger fires for every account and hands the flow the account's name in the Account token, so a flow can tell the accounts apart. The actions and the "Groceries have been ordered" condition have an optional account to choose; left empty, they are about the first account, which is what every flow built before there could be more accounts does. The dashboard widget has a "Picnic account" setting; one without it shows the first account.
 
 The account that was there before keeps its login, its settings and the ids of its tokens, so updating changes nothing for anyone with one account.
 

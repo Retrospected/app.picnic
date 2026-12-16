@@ -1,11 +1,10 @@
 {
     "id": "add_recipy",
-    "deprecated": true,
     "title": {
       "en": "Add a recipe",
       "nl": "Voeg recept toe"
     },
-    "titleFormatted": { "en": "Add recipe [[recipy]]", "nl": "Voeg recept [[recipy]] toe" },
+    "titleFormatted": { "en": "Add recipe [[recipy]] to the cart of [[account]]", "nl": "Voeg recept [[recipy]] toe aan het mandje van [[account]]" },
     "args": [
       {
         "name": "recipy",
@@ -13,6 +12,19 @@
         "placeholder": {
           "en": "recipe",
           "nl": "recept"
+        }
+      },
+      {
+        "name": "account",
+        "type": "autocomplete",
+        "required": false,
+        "title": {
+          "en": "Account",
+          "nl": "Account"
+        },
+        "placeholder": {
+          "en": "the first account",
+          "nl": "het eerste account"
         }
       }
     ]

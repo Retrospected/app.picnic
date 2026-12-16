@@ -1,6 +1,5 @@
 {
     "id": "delivery_soon",
-    "deprecated": true,
     "title": {
       "en": "Groceries will be delivered soon",
       "nl": "Boodschappen worden binnenkort geleverd"
@@ -51,6 +50,15 @@
           "en": "eta date"
         },
         "example": "2023-03-28"
+      },
+      {
+        "name": "account",
+        "type": "string",
+        "title": {
+          "en": "Account",
+          "nl": "Account"
+        },
+        "example": "Picnic"
       }
     ]
 }
