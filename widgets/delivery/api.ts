@@ -8,10 +8,11 @@ interface WidgetRequest {
 }
 
 // The account the widget is about. One nobody picked an account for, or one
-// whose account has since been removed, is about the first account: the
+// whose account has since been removed, is about the main account: the
 // answer says which, so the widget knows whose news to take.
 function accountOf({ homey, query }: WidgetRequest) {
-  const account = homey.app.widgetAccount(query && query.account);
+  const id = query && typeof query.account === 'string' ? query.account : null;
+  const account = homey.app.widgetAccount(id);
   if (!account) throw new Error(homey.__('errors.account-gone'));
   return account;
 }

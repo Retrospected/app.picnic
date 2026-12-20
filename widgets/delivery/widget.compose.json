@@ -13,8 +13,8 @@
         "nl": "Picnic-account"
       },
       "hint": {
-        "en": "Which account the widget shows. Without one, it shows the first account.",
-        "nl": "Welk account de widget laat zien. Zonder keuze is dat het eerste account."
+        "en": "Which account the widget shows. Without one, it shows the main account.",
+        "nl": "Welk account de widget laat zien. Zonder keuze is dat het hoofdaccount."
       }
     },
     {

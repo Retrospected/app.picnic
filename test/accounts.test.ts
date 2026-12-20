@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert';
-import { accountSettings, readAccounts, addAccount, renameAccount, removeAccount, ACCOUNT_KEYS, DEFAULT_ACCOUNT, type SettingsStore } from '../lib/accounts';
+import { accountSettings, readAccounts, addAccount, renameAccount, removeAccount, DEFAULT_ACCOUNT, type SettingsStore } from '../lib/accounts';
+
+// what the main account is called until it is renamed
+const MAIN = "Main account";
 
 // Homey's settings, as far as the accounts are concerned.
 function store(initial?: Record<string, unknown>): SettingsStore & { stored: Record<string, unknown> } {
@@ -15,19 +18,16 @@ function store(initial?: Record<string, unknown>): SettingsStore & { stored: Rec
   };
 }
 
-test('an app from before there could be more accounts has the one it always had, named after its login', () => {
+test('an app from before there could be more accounts has its main account, not named after its login', () => {
   const settings = store({ "username": "someone@example.com", "x-picnic-auth": "token" });
 
-  assert.deepStrictEqual(readAccounts(settings), [{ id: DEFAULT_ACCOUNT, name: "someone@example.com" }]);
-  // written down, so the name does not change along with the login
-  assert.deepStrictEqual(settings.stored["accounts"], [{ id: DEFAULT_ACCOUNT, name: "someone@example.com" }]);
+  assert.deepStrictEqual(readAccounts(settings, MAIN), [{ id: DEFAULT_ACCOUNT, name: MAIN }]);
+  // written down, so the name does not change along with Homey's language
+  assert.deepStrictEqual(settings.stored["accounts"], [{ id: DEFAULT_ACCOUNT, name: MAIN }]);
+  assert.deepStrictEqual(readAccounts(settings, "Hoofdaccount"), [{ id: DEFAULT_ACCOUNT, name: MAIN }]);
 });
 
-test('a fresh install has one account, with nothing stored about it yet', () => {
-  assert.deepStrictEqual(readAccounts(store()), [{ id: DEFAULT_ACCOUNT, name: "Picnic" }]);
-});
-
-test('the account of old reads and writes the keys it always had, and costs nobody their login', () => {
+test('the main account reads and writes the keys it always had, and costs nobody their login', () => {
   const settings = store({ "x-picnic-auth": "token", "order_status": "groceries_ordered" });
   const account = accountSettings(settings, DEFAULT_ACCOUNT);
 
@@ -36,69 +36,83 @@ test('the account of old reads and writes the keys it always had, and costs nobo
   assert.strictEqual(settings.stored["order_status"], "delivery_announced");
 });
 
-test('an added account keeps its keys apart, and neither account sees the other\'s', () => {
+test('an additional account keeps its keys apart, and neither account sees the other\'s', () => {
   const settings = store({ "x-picnic-auth": "token", "recipies": [] });
-  const entry = addAccount(settings, " Anne ", "a1");
+  const entry = addAccount(settings, MAIN, " Anne ", "a1")!;
   const anne = accountSettings(settings, entry.id);
-  const first = accountSettings(settings, DEFAULT_ACCOUNT);
+  const main = accountSettings(settings, DEFAULT_ACCOUNT);
 
   assert.deepStrictEqual(entry, { id: "a1", name: "Anne" });
   assert.strictEqual(anne.get("x-picnic-auth"), null);
 
   anne.set("x-picnic-auth", "another");
   assert.strictEqual(settings.stored["account.a1.x-picnic-auth"], "another");
-  assert.strictEqual(first.get("x-picnic-auth"), "token");
+  assert.strictEqual(main.get("x-picnic-auth"), "token");
 
   assert.deepStrictEqual(anne.getKeys(), ["x-picnic-auth"]);
-  // the list of accounts and the recipes are the app's, not the first account's
-  assert.deepStrictEqual(first.getKeys(), ["x-picnic-auth"]);
+  // the list of accounts and the recipes are the app's, not the main account's
+  assert.deepStrictEqual(main.getKeys(), ["x-picnic-auth"]);
 });
 
-test('added accounts get ids of their own and a name when none was given', () => {
+test('an additional account needs a name, and always gets a random id', () => {
   const settings = store();
-  const second = addAccount(settings, "");
-  const third = addAccount(settings, null);
 
-  assert.notStrictEqual(second.id, DEFAULT_ACCOUNT);
-  assert.notStrictEqual(second.id, third.id);
-  assert.match(second.id, /^[0-9a-f]{8}$/);
-  assert.deepStrictEqual([second.name, third.name], ["Picnic 2", "Picnic 3"]);
+  assert.strictEqual(addAccount(settings, MAIN, ""), null);
+  assert.strictEqual(addAccount(settings, MAIN, "   "), null);
+  assert.strictEqual(addAccount(settings, MAIN, null), null);
+  assert.deepStrictEqual(readAccounts(settings, MAIN).map(account => account.id), [DEFAULT_ACCOUNT]);
+
+  const anne = addAccount(settings, MAIN, "Anne")!;
+  const bas = addAccount(settings, MAIN, "Bas")!;
+  assert.match(anne.id, /^[0-9a-f]{8}$/);
+  assert.notStrictEqual(anne.id, bas.id);
+  assert.notStrictEqual(addAccount(settings, MAIN, "Main", DEFAULT_ACCOUNT)!.id, DEFAULT_ACCOUNT);
 });
 
-test('an account can be renamed, but not to nothing', () => {
+test('an account can be renamed, the main account too, but not to nothing', () => {
   const settings = store();
-  addAccount(settings, "Anne", "a1");
+  addAccount(settings, MAIN, "Anne", "a1");
 
-  assert.deepStrictEqual(renameAccount(settings, "a1", "Anne de Vries"), { id: "a1", name: "Anne de Vries" });
-  assert.deepStrictEqual(renameAccount(settings, "a1", "   "), { id: "a1", name: "Anne de Vries" });
-  assert.strictEqual(renameAccount(settings, "nobody", "x"), null);
+  assert.deepStrictEqual(renameAccount(settings, MAIN, "a1", "Anne de Vries"), { id: "a1", name: "Anne de Vries" });
+  assert.deepStrictEqual(renameAccount(settings, MAIN, "a1", "   "), { id: "a1", name: "Anne de Vries" });
+  assert.deepStrictEqual(renameAccount(settings, MAIN, DEFAULT_ACCOUNT, "Stefan"), { id: DEFAULT_ACCOUNT, name: "Stefan" });
+  assert.strictEqual(renameAccount(settings, MAIN, "nobody", "x"), null);
 });
 
-test('removing an added account forgets everything about it and nothing about the others', () => {
+test('removing an additional account forgets everything about it and nothing about the others', () => {
   const settings = store({ "x-picnic-auth": "token" });
-  addAccount(settings, "Anne", "a1");
+  addAccount(settings, MAIN, "Anne", "a1");
   accountSettings(settings, "a1").set("x-picnic-auth", "another");
   accountSettings(settings, "a1").set("barcodeWebhookSecret", "secret");
 
-  assert.strictEqual(removeAccount(settings, "a1"), true);
-  assert.deepStrictEqual(readAccounts(settings).map(account => account.id), [DEFAULT_ACCOUNT]);
+  assert.strictEqual(removeAccount(settings, MAIN, "a1"), true);
+  assert.deepStrictEqual(readAccounts(settings, MAIN).map(account => account.id), [DEFAULT_ACCOUNT]);
   assert.deepStrictEqual(Object.keys(settings.stored).sort(), ["accounts", "x-picnic-auth"]);
-  assert.strictEqual(removeAccount(settings, "a1"), false);
+  assert.strictEqual(removeAccount(settings, MAIN, "a1"), false);
 });
 
-test('removing the account of old forgets its keys, and adding one after takes them back fresh', () => {
-  const settings = store({ "username": "someone", "x-picnic-auth": "token", "recipies": ["kept"] });
-  addAccount(settings, "Anne", "a1");
+test('the main account cannot be removed', () => {
+  const settings = store({ "username": "someone", "x-picnic-auth": "token" });
+  addAccount(settings, MAIN, "Anne", "a1");
 
-  assert.strictEqual(removeAccount(settings, DEFAULT_ACCOUNT), true);
-  ACCOUNT_KEYS.forEach(key => assert.ok(!(key in settings.stored), key));
-  assert.deepStrictEqual(settings.stored["recipies"], ["kept"]);
+  assert.strictEqual(removeAccount(settings, MAIN, DEFAULT_ACCOUNT), false);
+  assert.deepStrictEqual(readAccounts(settings, MAIN).map(account => account.id), [DEFAULT_ACCOUNT, "a1"]);
+  assert.strictEqual(settings.stored["x-picnic-auth"], "token");
+});
 
-  assert.strictEqual(addAccount(settings, "Bas").id, DEFAULT_ACCOUNT);
+test('a list without the main account, as an earlier test build could leave it, gets it back in front', () => {
+  const settings = store({ "accounts": [{ id: "a1", name: "Anne" }] });
+
+  assert.deepStrictEqual(readAccounts(settings, MAIN), [{ id: DEFAULT_ACCOUNT, name: MAIN }, { id: "a1", name: "Anne" }]);
+  assert.deepStrictEqual(settings.stored["accounts"], [{ id: DEFAULT_ACCOUNT, name: MAIN }, { id: "a1", name: "Anne" }]);
 });
 
 test('a list that was tampered with is read for what can be used of it', () => {
-  const settings = store({ "accounts": [{ id: "a1", name: "Anne" }, { id: "a1", name: "Twice" }, { name: "no id" }, null, { id: "b2", name: "" }] });
+  const settings = store({ "accounts": [{ id: "a1", name: "Anne" }, { id: "a1", name: "Twice" }, { name: "no id" }, null, { id: "b2", name: "" }, { id: DEFAULT_ACCOUNT, name: "Stefan" }] });
 
-  assert.deepStrictEqual(readAccounts(settings), [{ id: "a1", name: "Anne" }, { id: "b2", name: "Picnic" }]);
+  assert.deepStrictEqual(readAccounts(settings, MAIN), [
+    { id: DEFAULT_ACCOUNT, name: "Stefan" },
+    { id: "a1", name: "Anne" },
+    { id: "b2", name: "b2" }
+  ]);
 });

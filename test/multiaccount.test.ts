@@ -43,6 +43,7 @@ interface Seen {
   listeners: Record<string, Listener>;
   tokens: Record<string, { title: string, value: unknown }>;
   realtime: any[];
+  logged: string[];
 }
 
 // An app with two accounts, both signed in and between deliveries: the one
@@ -60,7 +61,7 @@ async function boot() {
     "account.a1.order_status": "groceries_delivered"
   };
 
-  const seen: Seen = { fired: [], listeners: {}, tokens: {}, realtime: [] };
+  const seen: Seen = { fired: [], listeners: {}, tokens: {}, realtime: [], logged: [] };
 
   const trigger = (id: string) => ({
     registerRunListener(listener: Listener) { if (listener) seen.listeners[id] = listener; return this; },
@@ -79,7 +80,7 @@ async function boot() {
   });
 
   const homey = {
-    log() { },
+    log(message: string) { seen.logged.push(String(message)); },
     error() { },
     manifest: { version: "test" },
     settings: {
@@ -150,7 +151,7 @@ test('an order on the added account fires the trigger with its name as the accou
     assert.strictEqual(seen.fired[0].tokens.account, "Anne");
     assert.strictEqual(seen.fired[0].tokens.price, 45.12);
 
-    // written down for Anne, and the first account still has nothing ordered
+    // written down for Anne, and the main account still has nothing ordered
     assert.strictEqual(settings["account.a1.order_status"], "groceries_ordered");
     assert.strictEqual(settings["order_status"], "groceries_delivered");
   } finally {
@@ -158,7 +159,7 @@ test('an order on the added account fires the trigger with its name as the accou
   }
 });
 
-test('an order on the first account fires the same trigger, as it always did', async () => {
+test('an order on the main account fires the same trigger, as it always did', async () => {
   const { app, seen } = await boot();
 
   try {
@@ -227,7 +228,7 @@ test('an action without an account fills the first cart, and one that names an a
   }
 });
 
-test('the first account keeps its token ids, and once there are two every title says whose it is', async () => {
+test('the main account keeps its token ids, and once there are two every title says whose it is', async () => {
   const { app, seen } = await boot();
 
   try {
@@ -271,7 +272,7 @@ test('the widget answers about the account it was set up for, and says which tha
     const homey = app.homey;
     assert.strictEqual((await widget.getState({ homey, query: { account: "a1" } })).account, "a1");
     assert.strictEqual((await widget.getState({ homey, query: {} })).account, "default");
-    // one whose account has gone shows the first account, and says so
+    // one whose account has gone shows the main account, and says so
     assert.strictEqual((await widget.getState({ homey, query: { account: "gone" } })).account, "default");
 
     // what is announced to every widget says whose news it is
@@ -329,6 +330,132 @@ test('the secret a phone sends says whose cart its barcode goes in', async () =>
       (err: any) => err.statusCode === 401);
   } finally {
     mock.restoreAll();
+    await stop(app);
+  }
+});
+
+test('the main account cannot be removed, and a removal has to name the account', async () => {
+  const { app, settings } = await boot();
+
+  try {
+    const homey = app.homey;
+    assert.strictEqual(await app.removeAccount("default"), false);
+
+    for (const body of [{ account: "default" }, {}]) {
+      await assert.rejects(api.removeAccount({ homey, body, query: {} }), (err: any) => err.statusCode === 400, JSON.stringify(body));
+    }
+
+    assert.deepStrictEqual(app.accountList().map(account => account.id), ["default", "a1"]);
+    assert.strictEqual(settings["x-picnic-auth"], "token");
+  } finally {
+    await stop(app);
+  }
+});
+
+test('a request whose account is not an id is refused, not sent to the main account', async () => {
+  const { app } = await boot();
+
+  try {
+    const homey = app.homey;
+
+    for (const account of [{}, 123, "", ["a1"], true]) {
+      await assert.rejects(api.orderStatus({ homey, body: { account }, query: {} }), (err: any) => err.statusCode === 400, JSON.stringify(account));
+    }
+
+    // naming none is the main account, as every request was before
+    assert.strictEqual(await api.orderStatus({ homey, body: {}, query: {} }), "groceries_delivered");
+    await assert.rejects(api.orderStatus({ homey, body: {}, query: { account: "gone" } }), (err: any) => err.statusCode === 404);
+  } finally {
+    await stop(app);
+  }
+});
+
+test('an additional account needs a name', async () => {
+  const { app } = await boot();
+
+  try {
+    await assert.rejects(api.addAccount({ homey: app.homey, body: { name: "  " }, query: {} }), (err: any) => err.statusCode === 400);
+    const entry: any = await api.addAccount({ homey: app.homey, body: { name: "Bas" }, query: {} });
+    assert.match(entry.id, /^[0-9a-f]{8}$/);
+    assert.strictEqual(entry.name, "Bas");
+  } finally {
+    await stop(app);
+  }
+});
+
+test('a login still waiting on Picnic when its account is removed writes nothing back', async () => {
+  const { app, settings, seen } = await boot();
+
+  // Picnic answers the login only when the test says so
+  var answer: () => void = () => { };
+  mock.method(https, 'request', (options: any, onResponse: (res: any) => void) => {
+    const req: any = new EventEmitter();
+    req.write = () => { };
+    req.end = () => {
+      answer = () => {
+        const res: any = new EventEmitter();
+        res.statusCode = 200;
+        res.headers = { 'x-picnic-auth': "late-token" };
+        res.setEncoding = () => { };
+        onResponse(res);
+        res.emit('data', "{}");
+        res.emit('end');
+      };
+    };
+    return req;
+  });
+
+  try {
+    const anne = app.account("a1")!;
+    const login = anne.login("anne@example.com", "new-password", { requestedByUser: true });
+
+    await app.removeAccount("a1");
+    answer();
+    await login;
+    await settle();
+
+    assert.deepStrictEqual(Object.keys(settings).filter(key => key.startsWith("account.a1.")), []);
+    assert.deepStrictEqual(seen.fired, []);
+  } finally {
+    mock.restoreAll();
+    await stop(app);
+  }
+});
+
+test('signing out of the main account forgets its login and keeps the account', async () => {
+  const { app, settings } = await boot();
+
+  try {
+    const homey = app.homey;
+    const secret = (await api.getBarcodeSecret({ homey, body: {}, query: {} })).secret;
+
+    assert.strictEqual(await api.signOut({ homey, body: {}, query: {} }), "OK");
+
+    for (const key of ["username", "password", "x-picnic-auth"]) assert.ok(!(key in settings), key);
+    assert.strictEqual(settings["barcodeWebhookSecret"], secret);
+    assert.strictEqual(settings["order_status"], "groceries_delivered");
+    assert.deepStrictEqual(app.accountList().map(account => account.id), ["default", "a1"]);
+    // Anne is still signed in
+    assert.strictEqual(settings["account.a1.x-picnic-auth"], "another");
+    assert.strictEqual((await widget.getState({ homey, query: {} })).state, "signed_out");
+  } finally {
+    await stop(app);
+  }
+});
+
+test('the log says which account by its id, never by its name or login', async () => {
+  const { app, seen } = await boot();
+
+  try {
+    await app.renameAccount("a1", "anne@example.com");
+    const anne = app.account("a1")!;
+    anne.utils.getOrderStatus = async () => placedOrder();
+    await anne.pollOrder();
+
+    assert.ok(seen.logged.some(line => line.startsWith("[a1] ")), "a line about Anne's account");
+    assert.ok(!seen.logged.some(line => line.indexOf("anne") != -1), "no name or login in the log");
+    assert.deepStrictEqual(app.accountChoices(""), [{ id: "default", name: "Stefan" }, { id: "a1", name: "anne@example.com" }]);
+  } finally {
     await stop(app);
   }
 });

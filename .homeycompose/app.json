@@ -77,6 +77,10 @@
       "method": "POST",
       "path": "/accounts/remove"
     },
+    "signOut": {
+      "method": "POST",
+      "path": "/signout"
+    },
     "login": {
       "method": "POST",
       "path": "/login"

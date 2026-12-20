@@ -1,5 +1,6 @@
 import type { PicnicHomey } from './lib/baseclass';
 import type Account from './lib/account';
+import { DEFAULT_ACCOUNT } from './lib/accounts';
 import { addProductByBarcode as addByBarcode, isBarcode } from './lib/barcode';
 import { getSecret, newSecret, secretMatches, rateLimiter } from './lib/barcodesecret';
 import { describeResult, describeRefusal, messageLanguage } from './lib/barcodemessage';
@@ -16,41 +17,68 @@ function refusal(statusCode: number, message: string) {
   return Object.assign(new Error(message), { statusCode });
 }
 
-// The account a request from the settings page is about, which it names in
-// the body or the query. One that names none is about the account that was
-// there before there could be more, as every request was before.
-function accountOf({ homey, body, query }: ApiRequest): Account {
-  const id = (body && body.account) || (query && query.account);
-  const account = homey.app.account(id);
+// The account id a request names, in the body or the query, or null when it
+// names none. Anything else than a string with something in it is refused
+// rather than read as naming none: a request that got the account wrong
+// would otherwise act on the main account's cart or login.
+function accountIdOf({ homey, body, query }: ApiRequest): string | null {
+  const given = body && body.account !== undefined && body.account !== null ? body.account
+    : (query && query.account !== undefined && query.account !== null ? query.account : null);
 
-  if (!account) throw refusal(404, homey.__('errors.account-gone'));
+  if (given === null) return null;
+  if (typeof given !== 'string' || given === '') throw refusal(400, homey.__('errors.account-invalid'));
+  return given;
+}
+
+// The account a request from the settings page is about. One that names none
+// is about the main account, as every request was before there could be more.
+function accountOf(request: ApiRequest): Account {
+  const account = request.homey.app.account(accountIdOf(request));
+
+  if (!account) throw refusal(404, request.homey.__('errors.account-gone'));
   return account;
 }
 
-// The accounts, as the settings page lists them: what each is called and who
-// is signed in to it. Whether Picnic accepts the login is asked per account.
+// The accounts, as the settings page lists them: the main account first, what
+// each is called and who is signed in to it. Whether Picnic accepts the login
+// is asked per account.
 export async function accounts({ homey }: ApiRequest) {
   return homey.app.accountList().map(account => ({
     id: account.id,
+    main: account.id === DEFAULT_ACCOUNT,
     name: account.name,
     username: account.settings.get("username") || "",
     country: account.settings.get("country") || "nl"
   }));
 }
 
+// An additional account, which needs a name.
 export async function addAccount({ homey, body }: ApiRequest) {
-  return await homey.app.addAccount(body && body.name);
-}
-
-export async function renameAccount({ homey, body }: ApiRequest) {
-  const entry = await homey.app.renameAccount(String(body && body.account), body && body.name);
-  if (!entry) throw refusal(404, homey.__('errors.account-gone'));
+  const entry = await homey.app.addAccount(body && body.name);
+  if (!entry) throw refusal(400, homey.__('errors.account-name'));
   return entry;
 }
 
-export async function removeAccount({ homey, body }: ApiRequest) {
-  if (!await homey.app.removeAccount(String(body && body.account))) throw refusal(404, homey.__('errors.account-gone'));
+export async function renameAccount(request: ApiRequest) {
+  const entry = await request.homey.app.renameAccount(accountOf(request).id, request.body && request.body.name);
+  if (!entry) throw refusal(404, request.homey.__('errors.account-gone'));
+  return entry;
+}
+
+// Only an additional account can be removed, and it has to be named: the
+// main account is what every flow card that names no account is about.
+export async function removeAccount(request: ApiRequest) {
+  const { homey } = request;
+  const id = accountIdOf(request);
+
+  if (id === null || id === DEFAULT_ACCOUNT) throw refusal(400, homey.__('errors.account-main'));
+  if (!await homey.app.removeAccount(id)) throw refusal(404, homey.__('errors.account-gone'));
   return "OK";
+}
+
+// Forgets the login and the session, and keeps the account.
+export async function signOut(request: ApiRequest) {
+  return await accountOf(request).signOut();
 }
 
 export async function login(request: ApiRequest) {

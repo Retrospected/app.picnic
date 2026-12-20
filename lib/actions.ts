@@ -18,7 +18,7 @@ export default class Actions extends BaseClass {
     this.homey.app.debug("INIT Actions")
 
     // Every action puts things in the cart of the account it names, or of the
-    // first account when it names none, which is what the flows from before
+    // main account when it names none, which is what the flows from before
     // there could be more accounts do.
     const accountOf = (args: Record<string, any>) => this.homey.app.accountFor(args && args["account"]);
     const accounts = (query: string) => this.homey.app.accountChoices(query);

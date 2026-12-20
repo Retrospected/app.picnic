@@ -66,7 +66,7 @@ class Picnic extends Homey.App {
     // test that boots the app wants them there before the first await
     this._accounts = new Map();
     this._tokens = [];
-    readAccounts(this.homey.settings).forEach(entry => this._accounts.set(entry.id, this._makeAccount(entry)));
+    readAccounts(this.homey.settings, this._mainName()).forEach(entry => this._accounts.set(entry.id, this._makeAccount(entry)));
 
     this.actions = new Actions({ homey: this.homey });
     this.actions.onInit();
@@ -89,59 +89,63 @@ class Picnic extends Homey.App {
     this.accountList().forEach(account => account.stop());
   }
 
+  // What the main account is called until someone renames it.
+  _mainName(): string {
+    return this.homey.__('settings.accounts.main');
+  }
+
   _makeAccount(entry: AccountEntry): Account {
     return new Account({ app: this, id: entry.id, name: entry.name, settings: accountSettings(this.homey.settings, entry.id) });
   }
 
-  // The accounts, in the order they were added.
+  // The accounts: the main account first, then the others as they were added.
   accountList(): Account[] {
     return this._accounts ? Array.from(this._accounts.values()) : [];
   }
 
   /**
-   * One account, by its id. Without an id, the account that a flow card,
-   * a request or a dashboard widget that names none is about: the one that was
-   * there before there could be more, or when that was removed, the first one
-   * there is.
+   * One account, by its id. Without an id, the main account: the one a flow
+   * card, a request or a dashboard widget that names no account is about.
+   * There is no falling back on any other account, which would quietly put
+   * one person's groceries in someone else's cart.
    *
    * @returns the account, or null when there is no such account
    */
-  account(id?: unknown): Account | null {
-    if (typeof id === 'string' && id !== '') return this._accounts.get(id) || null;
-
-    return this._accounts.get(DEFAULT_ACCOUNT) || this.accountList()[0] || null;
+  account(id?: string | null): Account | null {
+    return this._accounts.get(typeof id === 'string' && id !== '' ? id : DEFAULT_ACCOUNT) || null;
   }
 
   // The account a flow card's account argument points at. The argument is
   // optional, so that the flows from before there could be more accounts go
-  // on working: left empty, it is the first account. One that has since been
+  // on working: left empty, it is the main account. One that has since been
   // removed is a flow that cannot do what it says, which it should show.
   accountFor(argument: unknown): Account {
     const id = argument && typeof argument == 'object' ? (argument as AccountArgument).id : undefined;
-    const account = typeof id === 'string' && id !== '' ? this._accounts.get(id) : this.account();
+    const account = this.account(typeof id === 'string' ? id : null);
 
     if (!account) throw new Error(this.homey.__('errors.account-gone'));
     return account;
   }
 
-  // What the account argument of a card or the widget offers: every account.
-  accountChoices(query: string): { id: string, name: string, description?: string }[] {
-    const choices: { id: string, name: string, description?: string }[] = this.accountList().map(account => ({
-      id: account.id,
-      name: account.name,
-      description: account.settings.get("username") || undefined
-    }));
+  // What the account argument of a card or the widget offers: every account,
+  // by name only. Who is signed in to it is an email address, which has no
+  // business in a list anyone building a flow can read.
+  accountChoices(query: string): { id: string, name: string }[] {
+    const choices = this.accountList().map(account => ({ id: account.id, name: account.name }));
 
     const wanted = String(query || "").toLowerCase();
     return choices.filter(choice => choice.name.toLowerCase().indexOf(wanted) != -1);
   }
 
-  async addAccount(name: unknown): Promise<AccountEntry> {
-    const entry = addAccount(this.homey.settings, name);
+  // An additional account, or null when it was given no name.
+  async addAccount(name: unknown): Promise<AccountEntry | null> {
+    const entry = addAccount(this.homey.settings, this._mainName(), name);
+    if (!entry) return null;
+
     const account = this._makeAccount(entry);
 
     this._accounts.set(entry.id, account);
-    this.info("Added the account " + entry.name);
+    this.info("Added the account " + entry.id);
 
     account.start();
     await this._syncTokens();
@@ -149,7 +153,7 @@ class Picnic extends Homey.App {
   }
 
   async renameAccount(id: string, name: unknown): Promise<AccountEntry | null> {
-    const entry = renameAccount(this.homey.settings, id, name);
+    const entry = renameAccount(this.homey.settings, this._mainName(), id, name);
     const account = this._accounts.get(id);
 
     if (!entry || !account) return null;
@@ -159,17 +163,20 @@ class Picnic extends Homey.App {
     return entry;
   }
 
-  // Everything about the account goes: its login, its order, its tokens and
-  // the secret its phone sends. Flows on cards about it stop working, which
-  // they show the next time they run.
+  // Everything about an additional account goes: its login, its order, its
+  // tokens and the secret its phone sends. Flows on cards about it stop
+  // working, which they show the next time they run. The main account cannot
+  // be removed, only signed out of.
   async removeAccount(id: string): Promise<boolean> {
     const account = this._accounts.get(id);
-    if (!account) return false;
+    if (!account || id === DEFAULT_ACCOUNT) return false;
 
+    // stopped first: whatever it was still waiting on Picnic for does not
+    // get to write its answer back under the keys removed below
     account.stop();
     this._accounts.delete(id);
-    removeAccount(this.homey.settings, id);
-    this.info("Removed the account " + account.name);
+    removeAccount(this.homey.settings, this._mainName(), id);
+    this.info("Removed the account " + id);
 
     await this._syncTokens();
     return true;
@@ -244,6 +251,9 @@ class Picnic extends Homey.App {
    * @param state what the card's run listener decides on
    */
   async fireTrigger(id: string, account: Account, tokens: PicnicJson, state?: PicnicJson) {
+    // an answer that arrives after the account was removed is not news
+    if (account._stopped) return;
+
     await this._triggers[id].trigger(Object.assign({}, tokens, { 'account': account.name }), state || {});
   }
 
@@ -273,7 +283,7 @@ class Picnic extends Homey.App {
   }
 
   // The dashboard widget asks which account it is about, out of these. One
-  // nobody picked an account for is about the first account.
+  // nobody picked an account for is about the main account.
   _initWidget() {
     try {
       this.homey.dashboards.getWidget('delivery')
@@ -284,8 +294,10 @@ class Picnic extends Homey.App {
     }
   }
 
-  // The account a dashboard widget is about.
-  widgetAccount(id?: unknown): Account | null {
+  // The account a dashboard widget is about: the one picked in its settings,
+  // or the main account for a widget nobody picked one for, or whose account
+  // has since been removed. The widget says which account it shows.
+  widgetAccount(id?: string | null): Account | null {
     return this.account(id) || this.account();
   }
 

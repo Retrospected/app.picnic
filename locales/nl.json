@@ -60,16 +60,18 @@
             }
         },
         "accounts": {
-            "heading": "Picnic-accounts",
-            "info": "Elk account wordt apart gevolgd. Triggers vuren voor elk account en zeggen in het token Account om welk account het gaat. Acties en condities hebben een optionele accountkeuze; leeg betekent het eerste account.",
-            "label": "Account",
+            "main": "Hoofdaccount",
+            "login": "Inloggen",
+            "additional": "Extra accounts",
+            "info": "Elk extra account logt apart in en wordt apart gevolgd, met een eigen secret voor de telefoon. Triggers vuren voor elk account en zeggen in het token Account om welk account het gaat. Acties en condities hebben een optionele accountkeuze; leeg betekent het hoofdaccount.",
             "name": "Naam",
             "name-placeholder": "Bijvoorbeeld: Anne",
             "rename": "Hernoemen",
             "add": "Account toevoegen",
             "remove": "Account verwijderen",
             "remove-confirm": "Dit account uit de app verwijderen? De login, de bestelstatus en het secret voor je telefoon gaan mee, en flows over dit account werken niet meer.",
-            "remove-last": "Dit is het enige account. Log in plaats daarvan in met een andere login."
+            "sign-out": "Uitloggen",
+            "sign-out-confirm": "Uitloggen bij Picnic? De login wordt vergeten en de app volgt geen bestellingen meer tot je weer inlogt. Het account, de flow-tokens en het secret voor je telefoon blijven."
         }
     },
     "tokens": {
@@ -149,6 +151,9 @@
         }
     },
     "errors": {
-        "account-gone": "Dat Picnic-account staat niet meer in de app"
+        "account-gone": "Dat Picnic-account staat niet meer in de app",
+        "account-invalid": "Het account moet als account-id worden meegegeven",
+        "account-name": "Geef het account eerst een naam",
+        "account-main": "Het hoofdaccount kan niet worden verwijderd, alleen uitgelogd"
     }
 }

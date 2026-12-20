@@ -19,8 +19,8 @@
           "nl": "Account"
         },
         "placeholder": {
-          "en": "the first account",
-          "nl": "het eerste account"
+          "en": "the main account",
+          "nl": "het hoofdaccount"
         }
       }
     ]

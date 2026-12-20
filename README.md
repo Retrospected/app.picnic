@@ -10,11 +10,11 @@ After installing the app, login using your Picnic account via the app settings. 
 
 ### More than one account
 
-A household where everyone orders on their own Picnic account, or a Dutch and a German one, can add each of them under "Picnic accounts" in the app settings. Each account signs in, polls and is followed on its own, and gets its own secret for scanning barcodes with a phone: the secret a phone sends decides whose cart the product goes in.
+The account you sign in with on the settings page is the main account. A household where everyone orders on their own Picnic account, or a Dutch and a German one, can add more under "Additional accounts" on the same page. Each one signs in, polls and is followed on its own, and gets its own secret for scanning barcodes with a phone: the secret a phone sends decides whose cart the product goes in.
 
-Every trigger fires for every account and hands the flow the account's name in the Account token, so a flow can tell the accounts apart. The actions and the "Groceries have been ordered" condition have an optional account to choose; left empty, they are about the first account, which is what every flow built before there could be more accounts does. The dashboard widget has a "Picnic account" setting; one without it shows the first account.
+Every trigger fires for every account and hands the flow the account's name in the Account token, so a flow can tell the accounts apart. The actions and the "Groceries have been ordered" condition have an optional account to choose; left empty, they are about the main account, which is what every flow built before there could be more accounts does. The dashboard widget has a "Picnic account" setting; one without it shows the main account.
 
-The account that was there before keeps its login, its settings and the ids of its tokens, so updating changes nothing for anyone with one account.
+The main account keeps its login, its settings and the ids of its tokens, so updating changes nothing for anyone with one account. It cannot be removed, since every card that names no account is about it; "Sign out" forgets its login and keeps the account. Additional accounts can be renamed and removed.
 
 ## Flow Triggers
 Polling the status of your Picnic account and providing trigger flowcards based on the following events:

@@ -6,10 +6,12 @@ import crypto from 'crypto';
 // account reads and writes its settings exactly as it did when there was only
 // one, and does not need to know which account it is.
 //
-// The account that was there before there could be more keeps the keys it
-// always had. Updating the app therefore costs nobody their login, and going
-// back to a version that knows of one account finds that account as it was.
-// Every account added after it keeps its keys behind a prefix of its own.
+// The main account is the one that was there before there could be more. It
+// keeps the keys it always had, so updating the app costs nobody their login,
+// and going back to a version that knows of one account finds it as it was.
+// It cannot be removed: every flow card that names no account is about it,
+// and removing it would quietly move those flows to someone else's cart.
+// Every additional account keeps its keys behind a prefix of its own.
 //
 // Kept free of Homey APIs, so it can be unit tested on its own.
 
@@ -32,7 +34,7 @@ export interface AccountEntry {
 // The setting the list of accounts is kept in.
 export const ACCOUNTS_SETTING = 'accounts';
 
-// The id of the account that was there before there could be more.
+// The id of the main account.
 export const DEFAULT_ACCOUNT = 'default';
 
 // What an added account's keys start with, followed by its id and a dot.
@@ -42,8 +44,7 @@ const PREFIX = 'account.';
 // account with the keys of old does not claim them as its own.
 const APP_KEYS = [ACCOUNTS_SETTING, 'recipies'];
 
-// Everything the app writes about an account. Only needed to forget the
-// account with the keys of old, whose keys have no prefix to find them by.
+// Everything the app writes about an account.
 export const ACCOUNT_KEYS = [
   'username', 'password', 'country', 'url',
   'x-picnic-auth', 'x-picnic-auth-pending', '2fa_pending', '2fa_code_requested_at', '2fa_signin_required',
@@ -84,10 +85,14 @@ export function accountSettings(settings: SettingsStore, accountId: string): Set
   };
 }
 
-// A name worth showing, out of whatever was typed or stored.
-function nameOf(value: unknown, fallback: string): string {
-  const name = typeof value === 'string' ? value.trim() : '';
-  return name === '' ? fallback : name.slice(0, 60);
+// What the settings page lets someone sign out of: the login and the session,
+// not the account itself, its order, its flow tokens or its phone's secret.
+export const LOGIN_KEYS = ['username', 'password',
+  'x-picnic-auth', 'x-picnic-auth-pending', '2fa_pending', '2fa_code_requested_at', '2fa_signin_required'];
+
+// A name worth showing, out of whatever was typed or stored, or '' for none.
+function nameOf(value: unknown): string {
+  return typeof value === 'string' ? value.trim().slice(0, 60) : '';
 }
 
 function isEntry(value: unknown): value is AccountEntry {
@@ -96,50 +101,63 @@ function isEntry(value: unknown): value is AccountEntry {
 }
 
 /**
- * The accounts, in the order they were added. An app that has never stored
- * the list is one from before there could be more accounts: it has the one
- * account it always had, named after whoever is signed in to it.
+ * The accounts: the main account first, then the additional ones in the order
+ * they were added. An app that has never stored the list is one from before
+ * there could be more accounts, and has only the main account.
+ *
+ * The main account is not named after whoever is signed in to it: that is an
+ * email address, which would end up in logs and notifications, and would go
+ * on saying so after signing in as someone else.
  *
  * @param settings the app's own settings
- * @returns the accounts, never none unless the last one was removed
+ * @param mainName what the main account is called until it is renamed, in
+ *        the language Homey speaks
+ * @returns the accounts, never without the main account
  */
-export function readAccounts(settings: SettingsStore): AccountEntry[] {
+export function readAccounts(settings: SettingsStore, mainName: string): AccountEntry[] {
   const stored = settings.get(ACCOUNTS_SETTING);
-
-  if (!Array.isArray(stored)) {
-    const accounts = [{ id: DEFAULT_ACCOUNT, name: nameOf(settings.get('username'), 'Picnic') }];
-    settings.set(ACCOUNTS_SETTING, accounts);
-    return accounts;
-  }
-
   const seen = new Set<string>();
 
-  return stored.filter(isEntry).filter(entry => {
+  const entries = (Array.isArray(stored) ? stored : []).filter(isEntry).filter(entry => {
     if (seen.has(entry.id)) return false;
     seen.add(entry.id);
     return true;
-  }).map(entry => ({ id: entry.id, name: nameOf(entry.name, 'Picnic') }));
+  });
+
+  const main = entries.find(entry => entry.id === DEFAULT_ACCOUNT);
+  const accounts = [{ id: DEFAULT_ACCOUNT, name: (main && nameOf(main.name)) || mainName }].concat(entries
+    .filter(entry => entry.id !== DEFAULT_ACCOUNT)
+    .map(entry => ({ id: entry.id, name: nameOf(entry.name) || entry.id })));
+
+  // written down when it was not, so that the main account's name does not
+  // change along with Homey's language
+  if (!main || !Array.isArray(stored)) settings.set(ACCOUNTS_SETTING, accounts);
+
+  return accounts;
 }
 
 /**
- * Adds an account, which has nothing stored about it yet.
+ * Adds an additional account, which has nothing stored about it yet. It needs
+ * a name: a numbered one would be shared by two accounts once one of them
+ * was removed.
  *
  * @param settings the app's own settings
+ * @param mainName what the main account is called until it is renamed
  * @param name what it goes by
  * @param id only for a test, which wants to know it upfront
- * @returns the account that was added
+ * @returns the account that was added, or null without a name
  */
-export function addAccount(settings: SettingsStore, name: unknown, id?: string): AccountEntry {
-  const accounts = readAccounts(settings);
+export function addAccount(settings: SettingsStore, mainName: string, name: unknown, id?: string): AccountEntry | null {
+  const accountName = nameOf(name);
+  if (accountName === '') return null;
+
+  const accounts = readAccounts(settings, mainName);
   const taken = new Set(accounts.map(account => account.id));
 
-  // The account of old is added back under its own id, which is the one
-  // whose keys have no prefix: the tokens and the phone's secret it had
-  // before were removed along with it, so nothing can mistake it for that one.
-  let newId = id || (taken.has(DEFAULT_ACCOUNT) ? '' : DEFAULT_ACCOUNT);
+  let newId = id || '';
   while (newId === '' || taken.has(newId)) newId = crypto.randomBytes(4).toString('hex');
 
-  const entry = { id: newId, name: nameOf(name, 'Picnic ' + (accounts.length + 1)) };
+  const entry = { id: newId, name: accountName };
   settings.set(ACCOUNTS_SETTING, accounts.concat([entry]));
   return entry;
 }
@@ -149,32 +167,34 @@ export function addAccount(settings: SettingsStore, name: unknown, id?: string):
  *
  * @returns the account as it is now, or null when there is no such account
  */
-export function renameAccount(settings: SettingsStore, accountId: string, name: unknown): AccountEntry | null {
-  const accounts = readAccounts(settings);
+export function renameAccount(settings: SettingsStore, mainName: string, accountId: string, name: unknown): AccountEntry | null {
+  const accounts = readAccounts(settings, mainName);
   const entry = accounts.find(account => account.id === accountId);
 
   if (!entry) return null;
 
-  entry.name = nameOf(name, entry.name);
+  entry.name = nameOf(name) || entry.name;
   settings.set(ACCOUNTS_SETTING, accounts);
   return entry;
 }
 
 /**
- * Removes an account and everything stored about it: its login, its order and
- * the secret its phone sends.
+ * Removes an additional account and everything stored about it: its login,
+ * its order and the secret its phone sends. The main account stays: signing
+ * out of it is what forgets its login.
  *
- * @returns whether there was such an account
+ * @returns whether there was such an account to remove
  */
-export function removeAccount(settings: SettingsStore, accountId: string): boolean {
-  const accounts = readAccounts(settings);
+export function removeAccount(settings: SettingsStore, mainName: string, accountId: string): boolean {
+  if (accountId === DEFAULT_ACCOUNT) return false;
+
+  const accounts = readAccounts(settings, mainName);
   const remaining = accounts.filter(account => account.id !== accountId);
 
   if (remaining.length === accounts.length) return false;
 
   const store = accountSettings(settings, accountId);
-  const keys = accountId === DEFAULT_ACCOUNT ? ACCOUNT_KEYS : store.getKeys();
-  keys.forEach(key => store.unset(key));
+  store.getKeys().forEach(key => store.unset(key));
 
   settings.set(ACCOUNTS_SETTING, remaining);
   return true;

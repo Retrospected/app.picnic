@@ -4,7 +4,7 @@ import schedule, { type Job } from 'node-schedule';
 import type Homey from 'homey';
 import Utils from './utils';
 import type Picnic from '../app';
-import type { SettingsStore } from './accounts';
+import { LOGIN_KEYS, type SettingsStore } from './accounts';
 import { deriveOrderEvent, windowTriggersStillApply, deriveOrderFacts, type OrderEvent, type OrderFacts } from './orderevent';
 import { deriveDeliveryState, orderCheckDue, type DeliveryInView } from './deliverystate';
 import { parseCart, type Cart } from './cartresponse';
@@ -128,10 +128,20 @@ export default class Account {
     this.app = app;
     this.id = id;
     this.name = name;
-    this.settings = settings;
-    this.utils = new Utils({ homey: app.homey, settings });
-    this.tokens = {};
     this._stopped = false;
+
+    // Once the account is stopped, nothing is written about it any more. A
+    // login, a 2FA check or a poll can still be waiting on Picnic when the
+    // account is removed, and its answer would otherwise put the password,
+    // the session or the order back under keys nothing shows or cleans up.
+    this.settings = {
+      get: (key: string) => settings.get(key),
+      set: (key: string, value: any) => { if (!this._stopped) settings.set(key, value); },
+      unset: (key: string) => { if (!this._stopped) settings.unset(key); },
+      getKeys: () => settings.getKeys()
+    };
+    this.utils = new Utils({ homey: app.homey, settings: this.settings });
+    this.tokens = {};
 
     this._deliveryWindowJobs = [];
     this._deliverySoonJobs = [];
@@ -179,16 +189,44 @@ export default class Account {
     }
   }
 
-  // An account that is removed, or an app that stops, leaves nothing running.
+  // An account that is removed, or an app that stops, leaves nothing running,
+  // and whatever was still under way writes nothing and fires nothing.
   stop() {
     this._stopped = true;
     this.cancelDeliverySchedule();
     clearInterval(this._runningInterval);
   }
 
-  // A log line says which account it is about, once there is more than one.
+  // Signing out, from the settings page: the login and the session are
+  // forgotten, and the app stops asking Picnic anything. The account stays,
+  // with its order as it was last seen, its flow tokens and its phone's
+  // secret, ready for the next sign-in.
+  async signOut() {
+    LOGIN_KEYS.forEach(key => this.settings.unset(key));
+    this._waitingLogged = null;
+
+    this.cancelDeliverySchedule();
+    clearInterval(this._runningInterval);
+    this._runningInterval = undefined;
+
+    // copies of what Picnic said for the session that is gone
+    this._cart = null;
+    this._position = null;
+    this._delivery = null;
+    this._charge = null;
+
+    this.info("Signed out on the settings page: the login and the session are forgotten, the account and its phone's secret stay");
+
+    // an open dashboard would otherwise go on showing the order as followed
+    await this._publishDeliveryState();
+    return "OK";
+  }
+
+  // A log line says which account it is about, once there is more than one:
+  // by its id, since a name is whatever someone typed, an email address as
+  // likely as not, and a log ends up in reports read by someone else.
   _label(message: string): string {
-    return this.app.accountList().length > 1 ? "[" + this.name + "] " + message : message;
+    return this.app.accountList().length > 1 ? "[" + this.id + "] " + message : message;
   }
 
   info(message: string) {
@@ -226,6 +264,8 @@ export default class Account {
   // The 2FA sign-in Picnic wants is the user's to do, so they are told, and
   // told which account it is for once there is more than one.
   async _notify(key: string, subject: string) {
+    if (this._stopped) return;
+
     await this.app._notify(key, subject, this.app.accountList().length > 1 ? this.name : null);
   }
 
@@ -734,6 +774,8 @@ export default class Account {
   // open widget by itself. The widget asks again on a timer as well, so an
   // event nobody was listening for costs a minute rather than a wrong screen.
   async _publishDeliveryState() {
+    if (this._stopped) return;
+
     try {
       await this.homey.api.realtime("delivery_state", await this.getDeliveryWidgetState());
     } catch (exception) {
@@ -743,6 +785,8 @@ export default class Account {
   }
 
   async pollOrder(): Promise<void> {
+    if (this._stopped) return;
+
     return new Promise((resolve, reject) => {
       if (this.settings.getKeys().indexOf("x-picnic-auth") > -1 && this.settings.getKeys().indexOf("username") > -1 && this.settings.getKeys().indexOf("password") > -1) {
         this.debug("Polling for new order info")
@@ -1231,6 +1275,8 @@ export default class Account {
    * @returns "success", "2fa_required", or what went wrong
    */
   async login(username: string, password: string, options?: { requestedByUser?: boolean }): Promise<string> {
+    if (this._stopped) return 'Problem with request or authentication failed.';
+
     const requestedByUser = !!(options && options.requestedByUser);
 
     var post_data = {

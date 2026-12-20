@@ -60,16 +60,18 @@
             }
         },
         "accounts": {
-            "heading": "Picnic accounts",
-            "info": "Each account is followed on its own. Triggers fire for every account and say which in the Account token. Actions and conditions have an optional account to choose; left empty, they are about the first account.",
-            "label": "Account",
+            "main": "Main account",
+            "login": "Login",
+            "additional": "Additional accounts",
+            "info": "Each additional account signs in and is followed on its own, with its own phone secret. Triggers fire for every account and say which in the Account token. Actions and conditions have an optional account; left empty, they are about the main account.",
             "name": "Name",
             "name-placeholder": "For example: Anne",
             "rename": "Rename",
             "add": "Add account",
             "remove": "Remove account",
             "remove-confirm": "Remove this account from the app? Its login, its order status and its phone secret go with it, and flows about it stop working.",
-            "remove-last": "This is the only account. Sign in with another login instead."
+            "sign-out": "Sign out",
+            "sign-out-confirm": "Sign out of Picnic? The login is forgotten and the app stops following orders until you sign in again. The account, its flow tokens and its phone secret stay."
         }
     },
     "tokens": {
@@ -149,6 +151,9 @@
         }
     },
     "errors": {
-        "account-gone": "That Picnic account is no longer in the app"
+        "account-gone": "That Picnic account is no longer in the app",
+        "account-invalid": "The account has to be given as an account id",
+        "account-name": "Give the account a name first",
+        "account-main": "The main account cannot be removed, only signed out of"
     }
 }

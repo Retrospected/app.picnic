@@ -13,7 +13,7 @@ export default class Conditions extends BaseClass {
   async onInit() {
     this.homey.app.debug("INIT Conditions")
 
-    // about the account the card names, or the first account when it names none
+    // about the account the card names, or the main account when it names none
     this._groceriesOrderedCondition = this.homey.flow
     .getConditionCard('groceries_ordered')
     .registerRunListener(async (args) => {
