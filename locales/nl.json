@@ -7,8 +7,7 @@
         "password": "Wachtwoord",
         "authenticated": "Authenticatie status",
         "order-status": "Bestelling status",
-        "order-status-button": "bestelling status",
-        "save-button": "Wijzigingen opslaan",
+        "order-status-button": "Bestelling status resetten",
         "2fa": {
             "heading": "Tweestapsverificatie",
             "info": "Tweestapsverificatie is vereist. Er is een SMS-code verzonden naar het telefoonnummer van je Picnic-account. Codes verlopen na een paar minuten.",
@@ -66,10 +65,12 @@
             "info": "Elk extra account logt apart in en wordt apart gevolgd, met een eigen secret voor de telefoon. Triggers vuren voor elk account en zeggen in het token Account om welk account het gaat. Acties en condities hebben een optionele accountkeuze; leeg betekent het hoofdaccount.",
             "name": "Naam",
             "name-placeholder": "Bijvoorbeeld: Anne",
-            "rename": "Hernoemen",
+            "save-name": "Naam opslaan",
             "add": "Account toevoegen",
             "remove": "Account verwijderen",
             "remove-confirm": "Dit account uit de app verwijderen? De login, de bestelstatus en het secret voor je telefoon gaan mee, en flows over dit account werken niet meer.",
+            "sign-in": "Inloggen",
+            "picnic-login": "Picnic-login",
             "sign-out": "Uitloggen",
             "sign-out-confirm": "Uitloggen bij Picnic? De login wordt vergeten en de app volgt geen bestellingen meer tot je weer inlogt. Het account, de flow-tokens en het secret voor je telefoon blijven."
         }

@@ -85,6 +85,17 @@
       white-space: pre-wrap;
       word-break: normal;
     }
+    .inline-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .inline-row .form-control {
+      flex: 1;
+    }
+    .login-heading {
+      margin: 18px 0 10px;
+    }
   </style>
 </head>
 <body>
@@ -141,8 +152,12 @@
             <form role="form">
               <div class="form-group">
                 <label data-i18n="settings.accounts.name"></label>
-                <input class="form-control account-name" type="text" maxlength="60" value="" />
+                <div class="inline-row">
+                  <input class="form-control account-name" type="text" maxlength="60" value="" />
+                  <button class="save-name" type="button" data-i18n="settings.accounts.save-name"></button>
+                </div>
               </div>
+              <h4 class="login-heading" data-i18n="settings.accounts.picnic-login"></h4>
               <div class="form-group">
                 <label data-i18n="settings.username"></label>
                 <input class="form-control username" type="text" value="" />
@@ -164,12 +179,13 @@
               </div>
               <div class="form-group">
                 <label data-i18n="settings.order-status"></label>
-                <div><var class="order-status">loading...</var></div>
+                <div class="inline-row">
+                  <var class="order-status">loading...</var>
+                  <button class="reset-order-status" type="button" data-i18n="settings.order-status-button"></button>
+                </div>
               </div>
             </form>
-            <button class="right reset-order-status">Reset <var style="font-style:normal;" data-i18n="settings.order-status-button"></var></button>
-            <button class="right save"><var style="font-style:normal;" data-i18n="settings.save-button"></var></button>
-            <button class="right rename-account" data-i18n="settings.accounts.rename"></button>
+            <button class="right sign-in" data-i18n="settings.accounts.sign-in"></button>
             <button class="right sign-out" data-only="main" data-i18n="settings.accounts.sign-out"></button>
             <button class="right remove-account" data-only="additional" data-i18n="settings.accounts.remove"></button>
           </div>
@@ -593,7 +609,7 @@ showDialog(text, 'Picnic');</code></pre>
               });
             });
 
-            find('save').addEventListener('click', function(e) {
+            find('sign-in').addEventListener('click', function(e) {
               Homey.api('POST', '/login', about({ 'username': usernameElement.value, 'password': passwordElement.value, 'country': countryElement.value }), function( err, result ) {
                 if( err ) return Homey.alert(err);
 
@@ -615,7 +631,7 @@ showDialog(text, 'Picnic');</code></pre>
               });
             });
 
-            find('rename-account').addEventListener('click', function() {
+            find('save-name').addEventListener('click', function() {
               Homey.api('POST', '/accounts/rename', about({ name: find('account-name').value }), function(err) {
                 if (err) return Homey.alert(errorText(err));
                 reloadAt(account.id);
