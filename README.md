@@ -14,7 +14,7 @@ The account you sign in with on the settings page is the main account. A househo
 
 Every trigger fires for every account and hands the flow the account's name in the Account token, so a flow can tell the accounts apart. The actions and the "Groceries have been ordered" condition have an optional account to choose; left empty, they are about the main account, which is what every flow built before there could be more accounts does. The dashboard widget has a "Picnic account" setting; one without it shows the main account.
 
-The main account keeps its login, its settings and the ids of its tokens, so updating changes nothing for anyone with one account. It cannot be removed, since every card that names no account is about it; "Sign out" forgets its login and keeps the account. Additional accounts can be renamed and removed.
+The main account keeps its login, its settings and the ids of its tokens, so updating changes nothing for anyone with one account. It cannot be removed, since every card that names no account is about it; "Sign out" forgets its login and its order status and keeps the account. Additional accounts can be renamed and removed.
 
 ## Flow Triggers
 Polling the status of your Picnic account and providing trigger flowcards based on the following events:

@@ -86,9 +86,16 @@ export function accountSettings(settings: SettingsStore, accountId: string): Set
 }
 
 // What the settings page lets someone sign out of: the login and the session,
-// not the account itself, its order, its flow tokens or its phone's secret.
+// not the account itself, its flow tokens or its phone's secret.
 export const LOGIN_KEYS = ['username', 'password',
   'x-picnic-auth', 'x-picnic-auth-pending', '2fa_pending', '2fa_code_requested_at', '2fa_signin_required'];
+
+// What the app knew about the order of a session, which goes with it: a
+// status left behind would have a restart schedule the delivery triggers
+// for an account nobody is signed in to.
+export const ORDER_KEYS = ['order_status', 'order_price', 'order_checked_at',
+  'delivery_eta_start', 'delivery_eta_end', 'delivery_date', 'delivery_announced_at', 'delivery_underway_at',
+  'delivery_time', 'delivery_cut_off', 'delivery_id'];
 
 // A name worth showing, out of whatever was typed or stored, or '' for none.
 function nameOf(value: unknown): string {

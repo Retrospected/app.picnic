@@ -72,7 +72,7 @@
             "sign-in": "Sign in",
             "picnic-login": "Picnic login",
             "sign-out": "Sign out",
-            "sign-out-confirm": "Sign out of Picnic? The login is forgotten and the app stops following orders until you sign in again. The account, its flow tokens and its phone secret stay."
+            "sign-out-confirm": "Sign out of Picnic? The login and the order status are forgotten and the app stops following orders until you sign in again. The account, its flow tokens and its phone secret stay."
         }
     },
     "tokens": {

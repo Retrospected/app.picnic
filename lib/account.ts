@@ -4,7 +4,7 @@ import schedule, { type Job } from 'node-schedule';
 import type Homey from 'homey';
 import Utils from './utils';
 import type Picnic from '../app';
-import { LOGIN_KEYS, type SettingsStore } from './accounts';
+import { LOGIN_KEYS, ORDER_KEYS, type SettingsStore } from './accounts';
 import { deriveOrderEvent, windowTriggersStillApply, deriveOrderFacts, type OrderEvent, type OrderFacts } from './orderevent';
 import { deriveDeliveryState, orderCheckDue, type DeliveryInView } from './deliverystate';
 import { parseCart, type Cart } from './cartresponse';
@@ -202,7 +202,7 @@ export default class Account {
   // with its order as it was last seen, its flow tokens and its phone's
   // secret, ready for the next sign-in.
   async signOut() {
-    LOGIN_KEYS.forEach(key => this.settings.unset(key));
+    LOGIN_KEYS.concat(ORDER_KEYS).forEach(key => this.settings.unset(key));
     this._waitingLogged = null;
 
     this.cancelDeliverySchedule();
@@ -215,7 +215,7 @@ export default class Account {
     this._delivery = null;
     this._charge = null;
 
-    this.info("Signed out on the settings page: the login and the session are forgotten, the account and its phone's secret stay");
+    this.info("Signed out on the settings page: the login, the session and its order are forgotten, the account and its phone's secret stay");
 
     // an open dashboard would otherwise go on showing the order as followed
     await this._publishDeliveryState();

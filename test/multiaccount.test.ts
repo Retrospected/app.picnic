@@ -422,22 +422,35 @@ test('a login still waiting on Picnic when its account is removed writes nothing
   }
 });
 
-test('signing out of the main account forgets its login and keeps the account', async () => {
-  const { app, settings } = await boot();
+test('signing out of the main account forgets its login and its order and keeps the account', async () => {
+  const { app, settings, seen } = await boot();
 
   try {
     const homey = app.homey;
+    Object.assign(settings, {
+      "order_status": "delivery_announced",
+      "order_price": 45.12,
+      "delivery_eta_start": iso(60 * MINUTE),
+      "delivery_eta_end": iso(80 * MINUTE),
+      "delivery_id": "d1"
+    });
     const secret = (await api.getBarcodeSecret({ homey, body: {}, query: {} })).secret;
 
     assert.strictEqual(await api.signOut({ homey, body: {}, query: {} }), "OK");
 
     for (const key of ["username", "password", "x-picnic-auth"]) assert.ok(!(key in settings), key);
     assert.strictEqual(settings["barcodeWebhookSecret"], secret);
-    assert.strictEqual(settings["order_status"], "groceries_delivered");
+    for (const key of ["order_status", "order_price", "delivery_eta_start", "delivery_eta_end", "delivery_id"]) assert.ok(!(key in settings), key);
     assert.deepStrictEqual(app.accountList().map(account => account.id), ["default", "a1"]);
     // Anne is still signed in
     assert.strictEqual(settings["account.a1.x-picnic-auth"], "another");
     assert.strictEqual((await widget.getState({ homey, query: {} })).state, "signed_out");
+
+    // a restart finds no order to schedule triggers for
+    app.account("default")!.start();
+    await settle();
+    assert.deepStrictEqual(seen.fired, []);
+    assert.ok(!("order_status" in settings), "order_status");
   } finally {
     await stop(app);
   }

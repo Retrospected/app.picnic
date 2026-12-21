@@ -72,7 +72,7 @@
             "sign-in": "Inloggen",
             "picnic-login": "Picnic-login",
             "sign-out": "Uitloggen",
-            "sign-out-confirm": "Uitloggen bij Picnic? De login wordt vergeten en de app volgt geen bestellingen meer tot je weer inlogt. Het account, de flow-tokens en het secret voor je telefoon blijven."
+            "sign-out-confirm": "Uitloggen bij Picnic? De login en de bestelstatus worden vergeten en de app volgt geen bestellingen meer tot je weer inlogt. Het account, de flow-tokens en het secret voor je telefoon blijven."
         }
     },
     "tokens": {
