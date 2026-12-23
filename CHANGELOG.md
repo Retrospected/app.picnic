@@ -3,6 +3,51 @@
 All notable changes to the Picnic app for Homey, newest first. The short version of
 each release is what Homey shows in the app store, and lives in `.homeychangelog.json`.
 
+## 3.10.3
+
+- No change to the app itself. Published again with a readable changelog, because 3.10.2 went out with "Merge pull request #71 from stefanrenne/feat/multiple-accounts" as its changelog. The release workflow now looks up the pull request's title when a merge commit lacks it, and never uses a merge commit's first line as the changelog
+
+## 3.10.2
+
+- **More than one Picnic account**: one Homey can follow several Picnic accounts, for a household where everyone orders on their own account, or for a Dutch and a German one. Each account signs in, polls, schedules its delivery triggers and has its own phone secret
+- Nothing changes with one account: the existing login, flows, tokens and phone secret keep working, and no new login is needed
+- The settings page shows the **main account** at the top. **Additional accounts** sit in a section below it, collapsed by default, each with its own login, 2FA, order status, barcode field and phone secret
+- The main account cannot be removed. **Sign out** forgets its login, its session and its order status, and keeps the account, its flow tokens and its phone secret. An additional account can be removed, which takes everything stored about it with it
+- The main account is called "Main account" until it is renamed. An additional account needs a name when it is added. **Save name** sits next to the name field, and **Sign in** is the button that logs in to Picnic
+- Every trigger fires for every account and has an `account` token with the account's name. The actions and the "Groceries have been ordered" condition have an optional account: left empty, they are about the main account, which is what every existing flow does
+- The flow tokens of the main account keep their ids. Once there is more than one account, every token's title names its account
+- The secret a phone sends decides whose cart a scanned barcode goes into. The main account keeps its existing secret, so phones that are already set up keep working
+- The delivery widget has a "Picnic account" setting, and shows only the updates of its own account
+- Log lines name the account by its id once there is more than one, so an email address never ends up in a diagnostic report
+
+## 3.10.1
+
+- The app description and the contributors in the App Store are the right ones again. The source the Homey CLI builds the app from had an older description and left a contributor out
+
+## 3.10.0
+
+- **Add products to the cart by barcode**: the barcode is looked up in Open Food Facts, Picnic is searched for the product, and the first result goes into the cart. There are three ways in: a barcode field on the settings page, the "Add product with barcode" flow card, and a route for phone shortcuts, which fires the "Barcode scanned" trigger
+- The phone route needs no Homey API key. It is guarded by a secret the app generates itself, which can do nothing but add groceries. The settings page shows it with Copy and Generate new buttons, and the README explains how to scan with an iOS Shortcut or with HTTP Shortcuts on Android
+- The phone is told in one line how a scan went
+- Searching Picnic answers when the app is logged out or Picnic stops answering, instead of waiting forever
+- The Picnic auth token is no longer written to the debug log
+
+## 3.9.0
+
+- Products are found again in Picnic's search results, which Picnic changed the layout of in October 2026. The "Add product" and recipe actions use this
+
+## 3.8.3
+
+- The app is now written in TypeScript. Nothing changes in what it does
+
+## 3.8.2
+
+- Tapping the delivery widget opens the Picnic app instead of refreshing the widget
+
+## 3.8.1
+
+- The first published version with the delivery widget described under 3.8.0, with an improved app description
+
 ## 3.8.0
 
 - **Delivery widget**: Shows when groceries arrive with live countdown timers. Once an order is placed, the widget counts down to the delivery slot. When Picnic announces the exact moment, a bar fills toward delivery time. Shows whether groceries are arriving, running late, or already delivered.
