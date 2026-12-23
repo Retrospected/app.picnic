@@ -126,6 +126,9 @@
     "en": "Restore the app description and contributors"
   },
   "3.10.2": {
-    "en": "Merge pull request #71 from stefanrenne/feat/multiple-accounts"
+    "en": "Support more than one Picnic account"
+  },
+  "3.10.3": {
+    "en": "Support more than one Picnic account"
   }
 }
