@@ -3,7 +3,8 @@
 # App Store validation run first, and nothing is published unless they pass.
 #
 # The version follows the title of what was merged, as a conventional commit,
-# and that title becomes its changelog: see scripts/homey-release.js. Once the
+# and that title becomes its changelog: see scripts/homey-release.js. For a
+# merge commit that is the pull request's title, looked up if need be. Once the
 # build is on Homey, the new version and changelog are committed to master.
 #
 # A merge that only changes what stays out of the app, what .homeyignore names
@@ -92,6 +93,11 @@ jobs:
       group: deploy-test
       cancel-in-progress: false
 
+    # to look up the title of the pull request a merge commit came from
+    permissions:
+      contents: read
+      pull-requests: read
+
     steps:
       - uses: actions/checkout@v4
 
@@ -114,12 +120,26 @@ jobs:
       - name: Install the Homey API client
         run: npm install --prefix "$RUNNER_TEMP/homey-api" --no-audit --no-fund homey-api@^3
 
+      # A merge commit names its pull request's title under its first line,
+      # unless whoever merged emptied the message. Its first line alone,
+      # "Merge pull request #71 from someone/branch", would otherwise be the
+      # changelog in the App Store. A squashed commit needs none of this
+      - name: Look up the title of the pull request
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/pulls" --jq '.[0].title // ""' || true)
+          echo "Pull request title: ${title:-none}"
+          echo "title=${title}" >> "$GITHUB_OUTPUT"
+
       - name: Pick the version and the changelog
         id: prepare
         run: node scripts/homey-release.js prepare
         env:
           HOMEY_PAT: ${{ secrets.HOMEY_PAT }}
           NODE_PATH: ${{ runner.temp }}/homey-api/node_modules
+          PR_TITLE: ${{ steps.pr.outputs.title }}
 
       - name: Publish as a Draft
         id: publish
@@ -149,6 +169,7 @@ jobs:
           APP_TOKEN: ${{ steps.app.outputs.token }}
           APP_SLUG: ${{ steps.app.outputs.app-slug }}
           GH_TOKEN: ${{ steps.app.outputs.token }}
+          PR_TITLE: ${{ steps.pr.outputs.title }}
         run: |
           # the publish action runs as root and leaves its files that way
           sudo chown -R "$(id -u):$(id -g)" .

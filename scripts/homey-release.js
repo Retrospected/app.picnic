@@ -31,6 +31,8 @@
 // the one on master by now, and the highest build Homey has, since Homey takes
 // every version only once and only ever a higher one. That title, without its
 // type and pull request number, is also the changelog of the new version.
+// For a merge commit whose message lost the pull request's title, the
+// workflow looks the title up and hands it over in PR_TITLE.
 // `apply` writes both into .homeycompose/app.json, app.json, package.json and
 // .homeychangelog.json, which `prepare` does for the build and the workflow
 // does again on master, to commit them there.
@@ -64,19 +66,27 @@ function compareVersions(a, b) {
 }
 
 // the title of what was merged: the commit's subject, or with a merge commit
-// the title of the pull request, which GitHub puts under its first line
-function titleOf(commitMessage) {
+// the title of the pull request. GitHub puts that under the merge commit's
+// first line, unless whoever merged emptied the message; then it is the
+// title the workflow looked up for the commit, given as prTitle. A merge
+// commit's own first line, "Merge pull request #71 from someone/branch", is
+// never the title: it says nothing to whoever reads the App Store.
+function titleOf(commitMessage, prTitle) {
   const lines = String(commitMessage).split('\n').map(line => line.trim()).filter(Boolean);
   const subject = lines[0] || '';
-  return /^Merge pull request #\d+/.test(subject) && lines[1] ? lines[1] : subject;
+
+  if (!/^Merge (pull request #\d+|branch )/.test(subject)) return subject;
+  return lines[1] || String(prTitle || '').trim();
 }
 
 // major, minor or patch, after the conventional commit the title is
-function bumpFor(commitMessage) {
-  const match = /^(\w+)(\([^)]*\))?(!)?:/.exec(titleOf(commitMessage));
+function bumpFor(commitMessage, prTitle) {
+  const match = /^(\w+)(\([^)]*\))?(!)?:/.exec(titleOf(commitMessage, prTitle));
 
   if ((match && match[3]) || /^BREAKING[ -]CHANGE:/m.test(commitMessage)) return 'major';
-  if (match && match[1].toLowerCase() === 'feat') return 'minor';
+  // "feature" is not the convention, but it is what a title that means feat
+  // says often enough
+  if (match && ['feat', 'feature'].includes(match[1].toLowerCase())) return 'minor';
   return 'patch';
 }
 
@@ -95,8 +105,8 @@ function nextVersion(versions, bump) {
 // the title without its conventional commit type and the number of its pull
 // request, which say something to whoever reads the history but nothing to
 // whoever reads the App Store, and starting with a capital
-function changelogFor(commitMessage) {
-  const text = titleOf(commitMessage)
+function changelogFor(commitMessage, prTitle) {
+  const text = titleOf(commitMessage, prTitle)
     .replace(/^\w+(\([^)]*\))?!?:\s*/, '')
     .replace(/\s*\(#\d+\)$/, '');
   const title = text.charAt(0).toUpperCase() + text.slice(1);
@@ -194,13 +204,14 @@ async function getBuilds(appId) {
 function apply(version, commit) {
   if (parseVersion(version) === null) throw new Error('"' + version + '" is not a version.');
   const message = git('log', '-1', '--format=%B', commit || 'HEAD');
+  const prTitle = process.env.PR_TITLE;
 
   [composePath, manifestPath, packagePath].forEach(file => setVersion(file, version));
 
   // a changelog someone wrote for this version themselves is left as it is
   const changelog = readJson(changelogPath);
   if (!changelog[version] || !changelog[version].en) {
-    changelog[version] = { en: changelogFor(message) };
+    changelog[version] = { en: changelogFor(message, prTitle) };
     fs.writeFileSync(changelogPath, JSON.stringify(changelog, null, 2) + '\n');
   }
 
@@ -231,10 +242,11 @@ async function prepare() {
   const message = git('log', '-1', '--format=%B', 'HEAD');
   const { builds } = await getBuilds(appId);
 
-  const bump = bumpFor(message);
+  const prTitle = process.env.PR_TITLE;
+  const bump = bumpFor(message, prTitle);
   const version = nextVersion([current, versionOnMaster(), ...builds.map(build => build.version)], bump);
 
-  console.log('A ' + bump + ' release, from "' + titleOf(message) + '".');
+  console.log('A ' + bump + ' release, from "' + titleOf(message, prTitle) + '".');
   apply(version, 'HEAD');
   output('version', version);
 }

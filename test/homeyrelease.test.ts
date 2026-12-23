@@ -40,6 +40,33 @@ test('a merge commit is read by the title of its pull request', () => {
   assert.strictEqual(changelogFor(message), 'Open Picnic when tapped');
 });
 
+test('a merge commit whose message lost its title is read by the title looked up for it', () => {
+  const message = 'Merge pull request #71 from stefanrenne/feat/multiple-accounts\n';
+  const title = 'feat: support more than one Picnic account';
+  assert.strictEqual(bumpFor(message, title), 'minor');
+  assert.strictEqual(changelogFor(message, title), 'Support more than one Picnic account');
+});
+
+test('the title in a merge commit\'s message goes before the one looked up', () => {
+  const message = 'Merge pull request #59 from rvanlaak/chore/widget-url\n\nfeat(widget): open Picnic when tapped\n';
+  assert.strictEqual(changelogFor(message, 'fix: something else'), 'Open Picnic when tapped');
+});
+
+test('a merge commit\'s own first line never becomes the changelog', () => {
+  assert.strictEqual(changelogFor('Merge pull request #71 from stefanrenne/feat/multiple-accounts\n'), 'Test version built from master');
+  assert.strictEqual(changelogFor('Merge branch \'master\' into feat/x\n'), 'Test version built from master');
+  assert.strictEqual(bumpFor('Merge pull request #71 from stefanrenne/feat/multiple-accounts\n'), 'patch');
+});
+
+test('a squashed commit goes by its own title, whatever is looked up', () => {
+  assert.strictEqual(changelogFor('fix: keep the login (#63)', 'feat: other'), 'Keep the login');
+});
+
+test('"feature" counts as feat', () => {
+  assert.strictEqual(bumpFor('feature: support more than one Picnic account'), 'minor');
+  assert.strictEqual(changelogFor('feature: support more than one Picnic account'), 'Support more than one Picnic account');
+});
+
 test('a patch counts on from the version in the repository', () => {
   assert.strictEqual(nextVersion(['3.8.1'], 'patch'), '3.8.2');
 });
