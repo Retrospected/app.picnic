@@ -62,6 +62,26 @@
     ]
   },
   "api": {
+    "accounts": {
+      "method": "GET",
+      "path": "/accounts"
+    },
+    "addAccount": {
+      "method": "POST",
+      "path": "/accounts"
+    },
+    "renameAccount": {
+      "method": "POST",
+      "path": "/accounts/rename"
+    },
+    "removeAccount": {
+      "method": "POST",
+      "path": "/accounts/remove"
+    },
+    "signOut": {
+      "method": "POST",
+      "path": "/signout"
+    },
     "login": {
       "method": "POST",
       "path": "/login"
@@ -143,6 +163,15 @@
               "nl": "Product"
             },
             "example": "Coca-Cola 1,5 L"
+          },
+          {
+            "name": "account",
+            "type": "string",
+            "title": {
+              "en": "Account",
+              "nl": "Account"
+            },
+            "example": "Picnic"
           }
         ]
       },
@@ -180,6 +209,15 @@
               "en": "eta date"
             },
             "example": "2023-03-28"
+          },
+          {
+            "name": "account",
+            "type": "string",
+            "title": {
+              "en": "Account",
+              "nl": "Account"
+            },
+            "example": "Picnic"
           }
         ]
       },
@@ -213,6 +251,15 @@
               "en": "eta date"
             },
             "example": "2023-03-28"
+          },
+          {
+            "name": "account",
+            "type": "string",
+            "title": {
+              "en": "Account",
+              "nl": "Account"
+            },
+            "example": "Picnic"
           }
         ]
       },
@@ -246,6 +293,15 @@
               "en": "eta date"
             },
             "example": "2023-03-28"
+          },
+          {
+            "name": "account",
+            "type": "string",
+            "title": {
+              "en": "Account",
+              "nl": "Account"
+            },
+            "example": "Picnic"
           }
         ]
       },
@@ -301,6 +357,15 @@
               "en": "eta date"
             },
             "example": "2023-03-28"
+          },
+          {
+            "name": "account",
+            "type": "string",
+            "title": {
+              "en": "Account",
+              "nl": "Account"
+            },
+            "example": "Picnic"
           }
         ]
       },
@@ -343,6 +408,15 @@
               "en": "eta date"
             },
             "example": "2023-03-28"
+          },
+          {
+            "name": "account",
+            "type": "string",
+            "title": {
+              "en": "Account",
+              "nl": "Account"
+            },
+            "example": "Picnic"
           }
         ]
       },
@@ -385,6 +459,15 @@
               "en": "eta date"
             },
             "example": "2023-03-28"
+          },
+          {
+            "name": "account",
+            "type": "string",
+            "title": {
+              "en": "Account",
+              "nl": "Account"
+            },
+            "example": "Picnic"
           }
         ]
       }
@@ -399,7 +482,26 @@
         "hint": {
           "en": "Check if there is an active order.",
           "nl": "Kijk of er een actieve bestelling is."
-        }
+        },
+        "titleFormatted": {
+          "en": "Groceries !{{have been|have not been}} ordered for [[account]]",
+          "nl": "Boodschappen !{{zijn besteld|zijn niet besteld}} voor [[account]]"
+        },
+        "args": [
+          {
+            "name": "account",
+            "type": "autocomplete",
+            "required": false,
+            "title": {
+              "en": "Account",
+              "nl": "Account"
+            },
+            "placeholder": {
+              "en": "the main account",
+              "nl": "het hoofdaccount"
+            }
+          }
+        ]
       }
     ],
     "actions": [
@@ -410,8 +512,8 @@
           "nl": "Voeg een product toe"
         },
         "titleFormatted": {
-          "en": "Add product [[product]]",
-          "nl": "Voeg product [[product]] toe"
+          "en": "Add product [[product]] to the cart of [[account]]",
+          "nl": "Voeg product [[product]] toe aan het mandje van [[account]]"
         },
         "args": [
           {
@@ -420,6 +522,19 @@
             "placeholder": {
               "en": "bananas",
               "nl": "bananen"
+            }
+          },
+          {
+            "name": "account",
+            "type": "autocomplete",
+            "required": false,
+            "title": {
+              "en": "Account",
+              "nl": "Account"
+            },
+            "placeholder": {
+              "en": "the main account",
+              "nl": "het hoofdaccount"
             }
           }
         ]
@@ -431,8 +546,8 @@
           "nl": "Voeg product toe via barcode"
         },
         "titleFormatted": {
-          "en": "Add product with barcode [[barcode]]",
-          "nl": "Voeg product met barcode [[barcode]] toe"
+          "en": "Add product with barcode [[barcode]] to the cart of [[account]]",
+          "nl": "Voeg product met barcode [[barcode]] toe aan het mandje van [[account]]"
         },
         "hint": {
           "en": "Looks the barcode up in Open Food Facts and adds the matching product to your Picnic cart",
@@ -446,6 +561,19 @@
               "en": "8710398526717",
               "nl": "8710398526717"
             }
+          },
+          {
+            "name": "account",
+            "type": "autocomplete",
+            "required": false,
+            "title": {
+              "en": "Account",
+              "nl": "Account"
+            },
+            "placeholder": {
+              "en": "the main account",
+              "nl": "het hoofdaccount"
+            }
           }
         ]
       },
@@ -454,7 +582,26 @@
         "title": {
           "en": "Add a random recipe",
           "nl": "Voeg willekeurig recept toe"
-        }
+        },
+        "titleFormatted": {
+          "en": "Add a random recipe to the cart of [[account]]",
+          "nl": "Voeg een willekeurig recept toe aan het mandje van [[account]]"
+        },
+        "args": [
+          {
+            "name": "account",
+            "type": "autocomplete",
+            "required": false,
+            "title": {
+              "en": "Account",
+              "nl": "Account"
+            },
+            "placeholder": {
+              "en": "the main account",
+              "nl": "het hoofdaccount"
+            }
+          }
+        ]
       },
       {
         "id": "add_recipy",
@@ -463,8 +610,8 @@
           "nl": "Voeg recept toe"
         },
         "titleFormatted": {
-          "en": "Add recipe [[recipy]]",
-          "nl": "Voeg recept [[recipy]] toe"
+          "en": "Add recipe [[recipy]] to the cart of [[account]]",
+          "nl": "Voeg recept [[recipy]] toe aan het mandje van [[account]]"
         },
         "args": [
           {
@@ -473,6 +620,19 @@
             "placeholder": {
               "en": "recipe",
               "nl": "recept"
+            }
+          },
+          {
+            "name": "account",
+            "type": "autocomplete",
+            "required": false,
+            "title": {
+              "en": "Account",
+              "nl": "Account"
+            },
+            "placeholder": {
+              "en": "the main account",
+              "nl": "het hoofdaccount"
             }
           }
         ]
@@ -487,6 +647,18 @@
       },
       "height": 188,
       "settings": [
+        {
+          "id": "account",
+          "type": "autocomplete",
+          "title": {
+            "en": "Picnic account",
+            "nl": "Picnic-account"
+          },
+          "hint": {
+            "en": "Which account the widget shows. Without one, it shows the main account.",
+            "nl": "Welk account de widget laat zien. Zonder keuze is dat het hoofdaccount."
+          }
+        },
         {
           "id": "show_price",
           "type": "checkbox",

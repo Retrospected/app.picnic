@@ -123,7 +123,7 @@ export async function findProductByBarcode(
 ): Promise<string | Error> {
   utils.homey.app.debug("Looking up barcode in Open Food Facts: " + barcode);
 
-  const language = languageOf(utils.homey.settings.get("country"));
+  const language = languageOf(utils.settings.get("country"));
   const response = await lookup(barcode, language);
   const answer = response === null ? null : readOpenFoodFacts(response.body, language);
   // Open Food Facts answers an unknown product with a 404 that says so in

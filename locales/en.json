@@ -7,8 +7,7 @@
         "password": "Password",
         "authenticated": "Authentication status",
         "order-status": "Order status",
-        "order-status-button": "order status",
-        "save-button": "Save changes",
+        "order-status-button": "Reset order status",
         "2fa": {
             "heading": "Two-factor authentication",
             "info": "Two-factor authentication is required. An SMS code has been sent to the phone number registered with your Picnic account. Codes expire after a few minutes.",
@@ -58,6 +57,22 @@
                 "android-response": "Under Response Handling, choose not to show the response: the scripts do.",
                 "flow": "Scanning also fires the flow card \"Barcode scanned\", once the product is in your cart or could not be added. Its tokens say whether it worked and which product went in. A flow on that card should not add the product again: it is already in your cart."
             }
+        },
+        "accounts": {
+            "main": "Main account",
+            "login": "Login",
+            "additional": "Additional accounts",
+            "info": "Each additional account signs in and is followed on its own, with its own phone secret. Triggers fire for every account and say which in the Account token. Actions and conditions have an optional account; left empty, they are about the main account.",
+            "name": "Name",
+            "name-placeholder": "For example: Anne",
+            "save-name": "Save name",
+            "add": "Add account",
+            "remove": "Remove account",
+            "remove-confirm": "Remove this account from the app? Its login, its order status and its phone secret go with it, and flows about it stop working.",
+            "sign-in": "Sign in",
+            "picnic-login": "Picnic login",
+            "sign-out": "Sign out",
+            "sign-out-confirm": "Sign out of Picnic? The login and the order status are forgotten and the app stops following orders until you sign in again. The account, its flow tokens and its phone secret stay."
         }
     },
     "tokens": {
@@ -135,5 +150,11 @@
             "ordered-short": "Ordered",
             "underway": "On its way"
         }
+    },
+    "errors": {
+        "account-gone": "That Picnic account is no longer in the app",
+        "account-invalid": "The account has to be given as an account id",
+        "account-name": "Give the account a name first",
+        "account-main": "The main account cannot be removed, only signed out of"
     }
 }

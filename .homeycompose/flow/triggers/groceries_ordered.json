@@ -37,6 +37,15 @@
           "en": "eta date"
         },
         "example": "2023-03-28"
+      },
+      {
+        "name": "account",
+        "type": "string",
+        "title": {
+          "en": "Account",
+          "nl": "Account"
+        },
+        "example": "Picnic"
       }
     ]
   }

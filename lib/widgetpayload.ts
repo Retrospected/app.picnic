@@ -17,6 +17,9 @@ export interface WidgetSlot {
 }
 
 export interface DeliveryWidgetPayload {
+  // which account it is about: an announcement reaches every widget, and
+  // each shows only the account it was set up for
+  account: string;
   state: WidgetState;
   // the moment Homey thinks it is, which the widget counts down from
   now: string;

@@ -35,6 +35,15 @@
                 "nl": "Product"
             },
             "example": "Coca-Cola 1,5 L"
+        },
+        {
+            "name": "account",
+            "type": "string",
+            "title": {
+                "en": "Account",
+                "nl": "Account"
+            },
+            "example": "Picnic"
         }
     ]
 }

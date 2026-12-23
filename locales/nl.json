@@ -7,8 +7,7 @@
         "password": "Wachtwoord",
         "authenticated": "Authenticatie status",
         "order-status": "Bestelling status",
-        "order-status-button": "bestelling status",
-        "save-button": "Wijzigingen opslaan",
+        "order-status-button": "Bestelling status resetten",
         "2fa": {
             "heading": "Tweestapsverificatie",
             "info": "Tweestapsverificatie is vereist. Er is een SMS-code verzonden naar het telefoonnummer van je Picnic-account. Codes verlopen na een paar minuten.",
@@ -58,6 +57,22 @@
                 "android-response": "Kies onder Response Handling om het antwoord niet te tonen: dat doen de scripts.",
                 "flow": "Scannen laat ook de flowkaart \"Barcode gescand\" afgaan, zodra het product in je mandje zit of niet kon worden toegevoegd. De tokens zeggen of het lukte en welk product erin ging. Voeg in een flow op die kaart het product niet nog een keer toe: het zit al in je mandje."
             }
+        },
+        "accounts": {
+            "main": "Hoofdaccount",
+            "login": "Inloggen",
+            "additional": "Extra accounts",
+            "info": "Elk extra account logt apart in en wordt apart gevolgd, met een eigen secret voor de telefoon. Triggers vuren voor elk account en zeggen in het token Account om welk account het gaat. Acties en condities hebben een optionele accountkeuze; leeg betekent het hoofdaccount.",
+            "name": "Naam",
+            "name-placeholder": "Bijvoorbeeld: Anne",
+            "save-name": "Naam opslaan",
+            "add": "Account toevoegen",
+            "remove": "Account verwijderen",
+            "remove-confirm": "Dit account uit de app verwijderen? De login, de bestelstatus en het secret voor je telefoon gaan mee, en flows over dit account werken niet meer.",
+            "sign-in": "Inloggen",
+            "picnic-login": "Picnic-login",
+            "sign-out": "Uitloggen",
+            "sign-out-confirm": "Uitloggen bij Picnic? De login en de bestelstatus worden vergeten en de app volgt geen bestellingen meer tot je weer inlogt. Het account, de flow-tokens en het secret voor je telefoon blijven."
         }
     },
     "tokens": {
@@ -135,5 +150,11 @@
             "ordered-short": "Besteld",
             "underway": "Onderweg"
         }
+    },
+    "errors": {
+        "account-gone": "Dat Picnic-account staat niet meer in de app",
+        "account-invalid": "Het account moet als account-id worden meegegeven",
+        "account-name": "Geef het account eerst een naam",
+        "account-main": "Het hoofdaccount kan niet worden verwijderd, alleen uitgelogd"
     }
 }

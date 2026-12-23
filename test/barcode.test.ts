@@ -22,7 +22,8 @@ function fakeUtils(found: Record<string, string>, cart: string | Error = "Coca-C
   const searched: string[] = [];
   const added: string[] = [];
   const utils: any = {
-    homey: { app: { debug() {} }, settings: { get: (key: string) => key === "country" ? country : undefined } },
+    settings: { get: (key: string) => key === "country" ? country : undefined },
+    homey: { app: { debug() {} } },
     searchItem(term: string, callback: (r: string | Error) => void) {
       searched.push(term);
       callback(found[term] !== undefined ? found[term] : new Error("Couldn't find item"));

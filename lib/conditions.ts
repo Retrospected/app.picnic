@@ -13,15 +13,17 @@ export default class Conditions extends BaseClass {
   async onInit() {
     this.homey.app.debug("INIT Conditions")
 
+    // about the account the card names, or the main account when it names none
     this._groceriesOrderedCondition = this.homey.flow
     .getConditionCard('groceries_ordered')
-    .registerRunListener(async () => {
-      const order_status = this.homey.settings.get("order_status");
+    .registerRunListener(async (args) => {
+      const order_status = this.homey.app.accountFor(args && args["account"]).settings.get("order_status");
       if (order_status == "groceries_ordered" || order_status == "delivery_announced"){
         return true;
       } else {
         return false;
       }
-    });
+    })
+    .registerArgumentAutocompleteListener('account', query => this.homey.app.accountChoices(query));
   }
 }

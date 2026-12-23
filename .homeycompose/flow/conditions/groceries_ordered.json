@@ -7,5 +7,21 @@
     "hint": {
       "en": "Check if there is an active order.",
       "nl": "Kijk of er een actieve bestelling is."
-    }
+    },
+    "titleFormatted": { "en": "Groceries !{{have been|have not been}} ordered for [[account]]", "nl": "Boodschappen !{{zijn besteld|zijn niet besteld}} voor [[account]]" },
+    "args": [
+      {
+        "name": "account",
+        "type": "autocomplete",
+        "required": false,
+        "title": {
+          "en": "Account",
+          "nl": "Account"
+        },
+        "placeholder": {
+          "en": "the main account",
+          "nl": "het hoofdaccount"
+        }
+      }
+    ]
 }
