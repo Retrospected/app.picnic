@@ -31,11 +31,17 @@ Polling the status of your Picnic account and providing trigger flowcards based 
 - Your groceries will be delivered soon, a configurable number of minutes (30 by default) before the delivery timeframe starts, with the same tokens
 - Start of the time frame when the delivery is announced, with the same tokens
 - End of the time frame when the delivery is announced, with the same tokens
+- Driver is on the way, once per delivery, as soon as Picnic reports that the route has started, with the same tokens and the live arrival time
+- Driver arrives in a configurable number of minutes (5 by default), once per delivery, counted back from Picnic's live arrival time rather than from the announced window. When the driver is already closer than that by the time Picnic first says so, it fires right away. It has the live arrival time and the minutes that are left as tokens as well
 - Your groceries have been delivered, with tokens:
   - eta date
   - eta begin and eta end of the timeframe the delivery was expected in
   - delivery time, the moment the groceries were actually delivered. Picnic usually drops a finished delivery from its response without saying when it arrived, in which case this is the moment the app noticed
 - A barcode has been scanned, with the barcode, whether its product was added and which product that was as tokens. It fires when a barcode has reached the app's `/barcode` route and the app has tried to add its product, see [Adding products by barcode](#adding-products-by-barcode)
+
+With more than one order open, the app follows the one that is delivered first, and moves on to the next once that has been delivered. "Groceries have been ordered" fires when an order is placed, also for one that has to wait its turn.
+
+The two driver triggers have Picnic asked where the van is, from three hours before the window: every minute, and for "Driver arrives in" every ten seconds during the window or once the driver is within ten minutes. Without a flow using them, only an open dashboard has Picnic asked.
 
 ## Dashboard Widget
 A "Delivery" widget for Homey Dashboards, which shows the one thing a screen on
@@ -50,7 +56,9 @@ the wall is good at telling you: when the groceries turn up.
   the moment the van left until the end of that window
 - During the window it says the groceries are arriving, after it that Picnic is
   running late and by how much, and afterwards the time they were delivered.
-  Four hours later the delivery makes way for whatever is in your cart by then
+  Four hours later the delivery makes way for whatever is in your cart by then,
+  or for the next order when there is one. That order takes over sooner when its
+  window, or the deadline to add to it, is less than four hours away
 - Once Picnic has counted what went back with the driver, the delivered order
   says what came back in deposit, and in what
 - The amount of the order is shown alongside it, which can be turned off in the

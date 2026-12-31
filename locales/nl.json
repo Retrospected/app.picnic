@@ -83,7 +83,8 @@
         "delivery": {
             "date": "Bezorgdatum",
             "startwindow": "Start van het bezorgvenster",
-            "endwindow": "Einde van het bezorgvenster"
+            "endwindow": "Einde van het bezorgvenster",
+            "liveeta": "Actuele aankomsttijd van de bezorger"
         }
     },
     "notifications": {

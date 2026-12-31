@@ -22,6 +22,10 @@ needs a real account, a real delivery or a real dashboard to settle.
   under `make run` on a delivery morning: that the answer is empty until the
   van leaves, that it then carries the live window, and roughly how long
   before the window that is (the guess it replaces was two to three hours).
+- [ ] **How good the live arrival time is.** "Driver arrives in" counts back
+  from `eta` in the same answer. Check on a delivery that it is there, that it is
+  in milliseconds, how far off it is, and that asking every ten seconds during
+  the window is not refused.
 - [ ] **A slot that is full.** The widget counts `delivery_slots[].is_available` per day for "3 van 12 vrij". Every slot on every cart seen so far was available, so it is not known whether Picnic marks a full one `false` or leaves it out, in which case the count only ever says "12 van 12". Watch a busy day under `make run`.
 - [ ] **Politeness.** While a dashboard shows the widget, the cart and, with no
   order being followed, the order summary are each fetched at most once every

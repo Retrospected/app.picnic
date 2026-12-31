@@ -6,9 +6,10 @@ import Utils from './utils';
 import type Picnic from '../app';
 import { LOGIN_KEYS, ORDER_KEYS, type SettingsStore } from './accounts';
 import { deriveOrderEvent, windowTriggersStillApply, deriveOrderFacts, openDeliveries, orderedEvent, type OrderEvent, type OrderFacts } from './orderevent';
-import { deriveDeliveryState, orderCheckDue, type DeliveryInView } from './deliverystate';
+import { deriveDeliveryState, lastDeliveryShown, orderCheckDue, type DeliveryInView, type LastDelivery } from './deliverystate';
 import { parseCart, type Cart } from './cartresponse';
 import { parsePosition, type Position } from './positionresponse';
+import { arrivalOf, dueIn, minutesLeft, planWatch, WATCH_BEFORE } from './vanwatch';
 import { parseDelivery, type Delivery } from './deliveryresponse';
 import { parseTransactions, parseTransaction } from './walletresponse';
 import { PICNIC_AGENT, PICNIC_DID } from './picnicheaders';
@@ -26,11 +27,10 @@ import type { DeliveryWidgetPayload } from './widgetpayload';
 // (see lib/accounts.ts). What all accounts share, the flow cards, the tokens
 // and the words on the screen, is the app's.
 
-// How long before its window a delivery is watched for the van leaving, and
-// how often while it is. Picnic's own app asks every ten seconds once the van
-// is on the road; a dashboard read in passing does not need to know that
-// closely, and asking every minute keeps the app a polite guest.
-const POSITION_LOOKOUT = 3 * 60 * 60 * 1000;
+// How often a dashboard has Picnic asked where the van is. Picnic's own app
+// asks every ten seconds once the van is on the road; a dashboard read in
+// passing does not need to know that closely, and asking every minute keeps the
+// app a polite guest. The flows about the van do, see lib/vanwatch.ts.
 const POSITION_MAX_AGE = 60 * 1000;
 
 export const DEBUG = false
@@ -91,7 +91,7 @@ interface TrackedCharge {
 }
 
 // The flow tokens every account has, by what the app calls them.
-export type TokenName = 'orderStatus' | 'orderPrice' | 'orderDeliveryDate' | 'orderDeliveryStartWindow' | 'orderDeliveryEndWindow';
+export type TokenName = 'orderStatus' | 'orderPrice' | 'orderDeliveryDate' | 'orderDeliveryStartWindow' | 'orderDeliveryEndWindow' | 'orderDeliveryLiveEta';
 
 export default class Account {
 
@@ -115,7 +115,10 @@ export default class Account {
   declare _waitingLogged: string | null | undefined;
 
   declare _position: TrackedPosition | null | undefined;
-  declare _positionRefreshing: boolean | undefined;
+  declare _positionRefreshing: Promise<void> | null | undefined;
+  declare _vanTimer: NodeJS.Timeout | undefined;
+  declare _vanWatch: number;
+  declare _arrivalTimers: NodeJS.Timeout[];
   declare _cart: TrackedCart | null | undefined;
   declare _cartRefreshing: Promise<void> | null | undefined;
   declare _orderRefreshing: Promise<void> | null | undefined;
@@ -146,6 +149,8 @@ export default class Account {
     this._deliveryWindowJobs = [];
     this._deliverySoonJobs = [];
     this._pollRateJobs = [];
+    this._vanWatch = 0;
+    this._arrivalTimers = [];
   }
 
   get homey() {
@@ -187,6 +192,8 @@ export default class Account {
       this.debug("Auth found, retrieving order")
       this.pollOrder();
     }
+
+    this.watchVan();
   }
 
   // An account that is removed, or an app that stops, leaves nothing running,
@@ -194,6 +201,7 @@ export default class Account {
   stop() {
     this._stopped = true;
     this.cancelDeliverySchedule();
+    this._stopWatchingVan();
     clearInterval(this._runningInterval);
   }
 
@@ -206,6 +214,7 @@ export default class Account {
     this._waitingLogged = null;
 
     this.cancelDeliverySchedule();
+    this._stopWatchingVan();
     clearInterval(this._runningInterval);
     this._runningInterval = undefined;
 
@@ -259,6 +268,7 @@ export default class Account {
     await this.setToken('orderDeliveryDate', or("delivery_date", ""));
     await this.setToken('orderDeliveryStartWindow', this.app.formatEtaTime(this.settings.get("delivery_eta_start")));
     await this.setToken('orderDeliveryEndWindow', this.app.formatEtaTime(this.settings.get("delivery_eta_end")));
+    await this.setToken('orderDeliveryLiveEta', this.app.formatEtaTime(arrivalOf(this._position)));
   }
 
   // The 2FA sign-in Picnic wants is the user's to do, so they are told, and
@@ -351,21 +361,32 @@ export default class Account {
   // minutes off would otherwise count down to the wrong minute.
   async getDeliveryWidgetState(): Promise<DeliveryWidgetPayload> {
     const now = new Date();
-    const deliveryId = this.settings.get("delivery_id");
+
+    // what Picnic said, and otherwise what its own rule works out to: an
+    // order can be added to until 13:00 the day before a delivery that
+    // starts in the morning, and until 23:00 the day before one later
+    const cutOffAt = this.settings.get("delivery_cut_off") || this.app.cutOffFor(this.settings.get("delivery_eta_start"));
+
+    // The groceries that just came, when the app has moved on to the next
+    // order already: what they cost and what came back in deposit is worth a
+    // look for as long as that order can wait.
+    const last: Partial<LastDelivery> | null = this.settings.get("last_delivery");
+    const made = this._followingOrder() && lastDeliveryShown(last, {
+      "id": this.settings.get("delivery_id"),
+      "etaStart": this.settings.get("delivery_eta_start"),
+      "cutOffAt": cutOffAt
+    }, now.getTime()) ? last : null;
+    const deliveryId = made ? made["id"] : this.settings.get("delivery_id");
 
     const state = deriveDeliveryState({
-      "orderStatus": this.settings.get("order_status"),
-      "etaStart": this.settings.get("delivery_eta_start"),
-      "etaEnd": this.settings.get("delivery_eta_end"),
+      "orderStatus": made ? "groceries_delivered" : this.settings.get("order_status"),
+      "etaStart": made ? made["etaStart"] : this.settings.get("delivery_eta_start"),
+      "etaEnd": made ? made["etaEnd"] : this.settings.get("delivery_eta_end"),
       // where the van is, as far as Picnic has said so for this delivery
       "position": this._position && this._position["deliveryId"] == deliveryId ? this._position : null,
       "underwayAt": this.settings.get("delivery_underway_at"),
-      "deliveredAt": this.settings.get("delivery_time"),
-      // what Picnic said, and otherwise what its own rule works out to: an
-      // order can be added to until 13:00 the day before a delivery that
-      // starts in the morning, and until 23:00 the day before one later
-      "cutOffAt": this.settings.get("delivery_cut_off")
-        || this.app.cutOffFor(this.settings.get("delivery_eta_start")),
+      "deliveredAt": made ? made["deliveredAt"] : this.settings.get("delivery_time"),
+      "cutOffAt": cutOffAt,
       "signInNeeded": this._picnicOutOfReach(),
       "checkedAt": this.settings.get("order_checked_at"),
       "cart": this._cart || null,
@@ -400,7 +421,7 @@ export default class Account {
     // window, while a dashboard is looking, it is asked.
     const windowStart = state["etaStart"] === null ? NaN : Date.parse(state["etaStart"]);
     const vanDue = ["announced", "underway", "arriving", "overdue"].indexOf(state["state"]) != -1
-      && !isNaN(windowStart) && windowStart - now.getTime() <= POSITION_LOOKOUT;
+      && !isNaN(windowStart) && windowStart - now.getTime() <= WATCH_BEFORE;
     if (vanDue && deliveryId) this._refreshPositionWhenStale(deliveryId);
 
     // Between deliveries the poll runs every six hours, which is how an
@@ -414,7 +435,7 @@ export default class Account {
     const next = state["nextSlots"];
     const delivery = state["delivery"];
     const details = this._delivery && this._delivery["deliveryId"] == deliveryId ? this._delivery : null;
-    const orderPrice = this.settings.get("order_price");
+    const orderPrice = made ? made["price"] : this.settings.get("order_price");
     const charged = this._charge && this._charge["deliveryId"] == deliveryId ? this._charge["amount"] : null;
 
     // what the order in full says it costs when that is known: adding to
@@ -561,43 +582,182 @@ export default class Account {
   // cart, and for the same reason. The moment the van was first seen on the
   // road is the one thing written down, so the bar that fills from it
   // survives a restart mid-route.
-  _refreshPositionWhenStale(deliveryId: string) {
-    if (this._positionRefreshing === true) return;
-    if (this._position && this._position["deliveryId"] == deliveryId && Date.now() - this._position["refreshedAt"] < POSITION_MAX_AGE) return;
-    if (!this.settings.get("x-picnic-auth") || this._picnicOutOfReach()) return;
+  //
+  // Answers with the request that is under way, or with null when none is.
+  _refreshPositionWhenStale(deliveryId: string, maxAge?: number): Promise<void> | null {
+    if (this._positionRefreshing) return this._positionRefreshing;
+    if (this._position && this._position["deliveryId"] == deliveryId && Date.now() - this._position["refreshedAt"] < (maxAge === undefined ? POSITION_MAX_AGE : maxAge)) return null;
+    if (!this.settings.get("x-picnic-auth") || this._picnicOutOfReach()) return null;
 
-    this._positionRefreshing = true;
-
-    this.utils.getDeliveryPosition(deliveryId)
-      .then(body => {
+    this._positionRefreshing = this.utils.getDeliveryPosition(deliveryId)
+      .then(async body => {
         this._logResponse("GET /api/15/deliveries/{id}/position", body);
+
+        // delivered, signed out or on to another order while Picnic was asked
+        if (this._stopped || !this._followingOrder() || this.settings.get("delivery_id") != deliveryId) return;
+
+        this._logProblem("Retrieving the delivery position", null);
 
         // nothing said yet is a van that has not left: not a failure
         const position = parsePosition(body);
-        const before = this._position && this._position["deliveryId"] == deliveryId ? this._position["inProgress"] : false;
+        const before = this._position && this._position["deliveryId"] == deliveryId ? this._position : null;
 
         this._position = Object.assign({ "deliveryId": deliveryId, "refreshedAt": Date.now(), "inProgress": false }, position || {});
 
-        if (this._position["inProgress"] && !this.settings.get("delivery_underway_at")) {
+        const after = this._position;
+        const arrival = this.app.formatEtaTime(arrivalOf(after));
+        if (arrival != this.app.formatEtaTime(arrivalOf(before))) this.setToken('orderDeliveryLiveEta', arrival);
+
+        if (after["inProgress"] && !(before && before["inProgress"])) {
+          this.info("Picnic says the van is on its way, expected between " + after["etaStart"] + " and " + after["etaEnd"]);
+        }
+
+        // written down, so that a restart mid-route does not have it leave twice
+        if (after["inProgress"] && !this.settings.get("delivery_underway_at")) {
           this.settings.set("delivery_underway_at", new Date().toISOString());
+
+          this.info("Firing the driver is on the way trigger")
+          await this.app.fireTrigger('driver_underway', this, this._vanTokens(after))
+            .catch(error => this.info("The driver is on the way trigger could not be fired: " + describeError(error)));
         }
 
-        if (this._position["inProgress"] && !before) {
-          this.info("Picnic says the van is on its way, expected between " + this._position["etaStart"] + " and " + this._position["etaEnd"]);
-        }
-
-        return this._publishDeliveryState();
+        // asked every ten seconds at times, which a dashboard has no use for
+        // when nothing it shows has changed
+        const same = before && ["inProgress", "etaStart", "etaEnd"].every(key => before[key as keyof Position] === after[key as keyof Position]);
+        if (!same) await this._publishDeliveryState();
       })
       .catch(async error => {
         if (hasCode(error, SECOND_FACTOR_REQUIRED)) return await this._signInRequired();
 
         // the widget goes on showing the pending order, which is true as
         // far as the app knows
-        this.error(error);
+        this._logProblem("Retrieving the delivery position", describeError(error));
       })
-      .finally(() => {
-        this._positionRefreshing = false;
+      .then(() => { this._positionRefreshing = null; }, () => { this._positionRefreshing = null; });
+
+    return this._positionRefreshing;
+  }
+
+  // Whether there is an order that still has to come.
+  _followingOrder(): boolean {
+    const status = this.settings.get("order_status");
+    return status == "groceries_ordered" || status == "delivery_announced";
+  }
+
+  // What a flow about the van is handed: the live window and the live moment
+  // of arrival, or the announced window for as long as Picnic says no more.
+  _vanTokens(position: TrackedPosition) {
+    const start = position["etaStart"] || this.settings.get("delivery_eta_start");
+    const end = position["etaEnd"] || this.settings.get("delivery_eta_end");
+
+    return Object.assign(this.app._etaTokens(start, end), { 'eta': this.app.formatEtaTime(arrivalOf(position)) });
+  }
+
+  _cancelArrivals() {
+    this._arrivalTimers.forEach(timer => clearTimeout(timer));
+    this._arrivalTimers = [];
+  }
+
+  _stopWatchingVan() {
+    this._vanWatch++;
+    clearTimeout(this._vanTimer);
+    this._cancelArrivals();
+  }
+
+  // Follows the van for the flows about it, whether or not a dashboard is
+  // looking. Started over whenever something it goes by changes: the order,
+  // its window, or the flows.
+  watchVan() {
+    this._stopWatchingVan();
+    if (this._stopped) return;
+
+    const watch = this._vanWatch;
+    this._watchVanOnce(watch).catch(error => {
+      this._logProblem("Following the van", describeError(error));
+      this._watchVanIn(POSITION_MAX_AGE, watch);
+    });
+  }
+
+  _watchVanIn(delay: number, watch: number) {
+    if (this._stopped || watch !== this._vanWatch) return;
+
+    clearTimeout(this._vanTimer);
+    this._vanTimer = setTimeout(() => {
+      this._watchVanOnce(watch).catch(error => {
+        this._logProblem("Following the van", describeError(error));
+        this._watchVanIn(POSITION_MAX_AGE, watch);
       });
+      // a timer takes no more than 24 days, and a day is soon enough to look again
+    }, Math.min(delay, 24 * 60 * 60 * 1000));
+  }
+
+  async _watchVanOnce(watch: number) {
+    const flows = await this.app.vanFlows();
+    if (this._stopped || watch !== this._vanWatch) return;
+
+    const deliveryId = this.settings.get("delivery_id");
+
+    // no flow to follow it for: saving one has the watch start over
+    if (!flows["any"] || !this._followingOrder() || !deliveryId) return this._cancelArrivals();
+
+    const plan = () => planWatch(this.settings.get("delivery_eta_start"), this.settings.get("delivery_eta_end"),
+      arrivalOf(this._positionOf(deliveryId)), flows["minutes"].length > 0, Date.now());
+
+    const first = plan();
+    if (first === null) return this._cancelArrivals();
+    if ("opensIn" in first) return this._watchVanIn(first["opensIn"], watch);
+
+    // half the interval, so an answer from the round before is never new enough
+    await this._refreshPositionWhenStale(deliveryId, first["interval"] / 2);
+    if (this._stopped || watch !== this._vanWatch) return;
+
+    this._planArrivals(deliveryId, flows["minutes"]);
+    this._logProblem("Following the van", null);
+
+    const next = plan();
+    if (next !== null && "interval" in next) this._watchVanIn(next["interval"], watch);
+  }
+
+  _positionOf(deliveryId: string): TrackedPosition | null {
+    return this._position && this._position["deliveryId"] == deliveryId ? this._position : null;
+  }
+
+  // Which head starts already had their flow for this delivery.
+  _announcedArrivals(deliveryId: string): number[] {
+    const announced = this.settings.get("arrival_announced");
+    return announced && announced["id"] == deliveryId && Array.isArray(announced["minutes"]) ? announced["minutes"] : [];
+  }
+
+  // One timer for each head start the flows ask for, against the arrival as
+  // Picnic expects it now. Planned again on every answer, since that moves.
+  _planArrivals(deliveryId: string, minutesUpfront: number[]) {
+    this._cancelArrivals();
+
+    const arrival = arrivalOf(this._positionOf(deliveryId));
+    if (arrival === null) return;
+
+    minutesUpfront.filter(minutes => this._announcedArrivals(deliveryId).indexOf(minutes) == -1).forEach(minutes => {
+      const wait = dueIn(arrival, minutes, Date.now());
+
+      if (wait === 0) this._fireArrival(deliveryId, minutes);
+      else if (wait !== null) this._arrivalTimers.push(setTimeout(() => this._fireArrival(deliveryId, minutes), Math.min(wait, WATCH_BEFORE * 8)));
+    });
+  }
+
+  _fireArrival(deliveryId: string, minutes: number) {
+    const position = this._positionOf(deliveryId);
+    const arrival = arrivalOf(position);
+    const announced = this._announcedArrivals(deliveryId);
+
+    if (this._stopped || !this._followingOrder() || position === null || arrival === null || announced.indexOf(minutes) != -1) return;
+
+    // first, so that an arrival that moves away again does not fire it twice
+    this.settings.set("arrival_announced", { "id": deliveryId, "minutes": announced.concat(minutes) });
+
+    const left = minutesLeft(arrival, Date.now());
+    this.info("Firing the driver arriving trigger for " + minutes + " minutes upfront, " + left + " minutes before the arrival")
+    this.app.fireTrigger('driver_arriving', this, Object.assign(this._vanTokens(position), { 'minutes_left': left }), { 'minutes': minutes })
+      .catch(error => this.info("The driver arriving trigger could not be fired: " + describeError(error)));
   }
 
   // The cart, as far as the widget is concerned. Kept in memory rather than
@@ -691,7 +851,13 @@ export default class Account {
         this._logProblem("Retrieving the delivery", null);
         this._delivery = Object.assign(delivery, { "deliveryId": deliveryId, "refreshedAt": Date.now() });
 
-        if (delivery["deliveredAt"] && delivery["deliveredAt"] != this.settings.get("delivery_time")) {
+        const last: Partial<LastDelivery> | null = this.settings.get("last_delivery");
+        if (delivery["deliveredAt"] && last && last["id"] == deliveryId && last["deliveredAt"] != delivery["deliveredAt"]) {
+          this.settings.set("last_delivery", Object.assign({}, last, { "deliveredAt": delivery["deliveredAt"] }));
+        }
+
+        // the app may be following the next order by now, which this is not about
+        if (delivery["deliveredAt"] && deliveryId == this.settings.get("delivery_id") && delivery["deliveredAt"] != this.settings.get("delivery_time")) {
           this.info("Picnic says the delivery arrived at " + delivery["deliveredAt"] + ", the poll noticed at " + this.settings.get("delivery_time"));
           this.settings.set("delivery_time", delivery["deliveredAt"]);
         }
@@ -868,7 +1034,13 @@ export default class Account {
 
     // the dashboard has no reason to ask, so a change has to find its
     // way to an open widget by itself
-    if (changed) await this._publishDeliveryState()
+    if (changed) {
+      // no van to speak of for the order that is followed now, unless it is
+      // the same one with another window
+      this.setToken('orderDeliveryLiveEta', this.app.formatEtaTime(arrivalOf(this._position)));
+      this.watchVan();
+      await this._publishDeliveryState()
+    }
   }
 
   // The orders the groceries ordered trigger has fired for. An order is
@@ -894,10 +1066,8 @@ export default class Account {
       .map(delivery => delivery["delivery_id"])
       .filter(id => typeof id == 'string' && id != "");
     const stored = this.settings.get("orders_announced");
-    const status = this.settings.get("order_status");
-    const following = status == "groceries_ordered" || status == "delivery_announced";
 
-    const known = Array.isArray(stored) ? open.filter(id => stored.indexOf(id) != -1) : open.slice(following ? 0 : 1);
+    const known = Array.isArray(stored) ? open.filter(id => stored.indexOf(id) != -1) : open.slice(this._followingOrder() ? 0 : 1);
 
     if (!Array.isArray(stored) || known.length != stored.length) this.settings.set("orders_announced", known);
   }
@@ -1049,6 +1219,18 @@ export default class Account {
       // widget can tell a delivery from an hour ago apart from one
       // from this morning
       this.settings.set("delivery_time", orderEvent["delivery_time"])
+
+      // kept apart, for the widget to show when another order takes over
+      const deliveryId = facts["deliveryId"] || this.settings.get("delivery_id")
+      if (deliveryId) {
+        this.settings.set("last_delivery", {
+          "id": deliveryId,
+          "etaStart": this.settings.get("delivery_eta_start") || null,
+          "etaEnd": this.settings.get("delivery_eta_end") || null,
+          "deliveredAt": orderEvent["delivery_time"],
+          "price": this.settings.get("order_price") ?? null
+        })
+      }
     }
   }
 
@@ -1601,6 +1783,7 @@ export default class Account {
   }
 
   async resetOrderStatus() {
+    this._stopWatchingVan();
     this.settings.set("order_status", "");
     // the order that is open is announced again after a reset
     this.settings.unset("orders_announced");

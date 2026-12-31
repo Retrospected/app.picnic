@@ -370,6 +370,143 @@
         ]
       },
       {
+        "id": "driver_arriving",
+        "title": {
+          "en": "Driver is about to arrive",
+          "nl": "Bezorger is er bijna"
+        },
+        "titleFormatted": {
+          "en": "Driver arrives in [[minutes]] minutes",
+          "nl": "Bezorger is er over [[minutes]] minuten"
+        },
+        "hint": {
+          "en": "Triggers once per delivery, the chosen number of minutes before the live arrival time. If the driver is already closer than that when Picnic first reports it, it triggers right away.",
+          "nl": "Vuurt één keer per bezorging, het gekozen aantal minuten vóór de actuele aankomsttijd. Is de bezorger al dichterbij zodra Picnic dit meldt, dan vuurt de kaart meteen."
+        },
+        "args": [
+          {
+            "name": "minutes",
+            "type": "number",
+            "min": 1,
+            "max": 120,
+            "step": 1,
+            "value": 5,
+            "placeholder": {
+              "en": "minutes",
+              "nl": "minuten"
+            }
+          }
+        ],
+        "tokens": [
+          {
+            "name": "eta",
+            "type": "string",
+            "title": {
+              "en": "Live arrival time",
+              "nl": "Actuele aankomsttijd"
+            },
+            "example": "20:31"
+          },
+          {
+            "name": "minutes_left",
+            "type": "number",
+            "title": {
+              "en": "Minutes left",
+              "nl": "Resterende minuten"
+            },
+            "example": 5
+          },
+          {
+            "name": "eta_start",
+            "type": "string",
+            "title": {
+              "en": "eta begin"
+            },
+            "example": "20:25"
+          },
+          {
+            "name": "eta_end",
+            "type": "string",
+            "title": {
+              "en": "eta end"
+            },
+            "example": "20:45"
+          },
+          {
+            "name": "eta_date",
+            "type": "string",
+            "title": {
+              "en": "eta date"
+            },
+            "example": "2023-03-28"
+          },
+          {
+            "name": "account",
+            "type": "string",
+            "title": {
+              "en": "Account",
+              "nl": "Account"
+            },
+            "example": "Picnic"
+          }
+        ]
+      },
+      {
+        "id": "driver_underway",
+        "title": {
+          "en": "Driver is on the way",
+          "nl": "Bezorger is onderweg"
+        },
+        "hint": {
+          "en": "Triggers once per delivery, as soon as Picnic reports that the driver has started the route.",
+          "nl": "Vuurt één keer per bezorging, zodra Picnic meldt dat de bezorger aan de route is begonnen."
+        },
+        "tokens": [
+          {
+            "name": "eta",
+            "type": "string",
+            "title": {
+              "en": "Live arrival time",
+              "nl": "Actuele aankomsttijd"
+            },
+            "example": "20:31"
+          },
+          {
+            "name": "eta_start",
+            "type": "string",
+            "title": {
+              "en": "eta begin"
+            },
+            "example": "20:25"
+          },
+          {
+            "name": "eta_end",
+            "type": "string",
+            "title": {
+              "en": "eta end"
+            },
+            "example": "20:45"
+          },
+          {
+            "name": "eta_date",
+            "type": "string",
+            "title": {
+              "en": "eta date"
+            },
+            "example": "2023-03-28"
+          },
+          {
+            "name": "account",
+            "type": "string",
+            "title": {
+              "en": "Account",
+              "nl": "Account"
+            },
+            "example": "Picnic"
+          }
+        ]
+      },
+      {
         "id": "groceries_delivered",
         "title": {
           "en": "Groceries have been delivered",
