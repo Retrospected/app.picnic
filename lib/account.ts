@@ -220,7 +220,7 @@ export default class Account {
 
     // copies of what Picnic said for the session that is gone
     this._cart = null;
-    this._position = null;
+    this._forgetVan();
     this._delivery = null;
     this._charge = null;
 
@@ -664,8 +664,10 @@ export default class Account {
     this._cancelArrivals();
   }
 
-  // Follows the van for the flows about it, whether or not a dashboard is
-  // looking. Started over whenever something it goes by changes: the order,
+  // Follows the van for its flows and for the live arrival token, whether or
+  // not a dashboard is looking. Always, since the app cannot tell whether a flow
+  // reads the token, and one that is empty or old says nothing about why.
+  // Started over whenever something it goes by changes: the order,
   // its window, or the flows.
   watchVan() {
     this._stopWatchingVan();
@@ -692,30 +694,38 @@ export default class Account {
   }
 
   async _watchVanOnce(watch: number) {
-    const flows = await this.app.vanFlows();
+    const minutes = await this.app.driverArrivingMinutes();
     if (this._stopped || watch !== this._vanWatch) return;
 
     const deliveryId = this.settings.get("delivery_id");
 
-    // no flow to follow it for: saving one has the watch start over
-    if (!flows["any"] || !this._followingOrder() || !deliveryId) return this._cancelArrivals();
+    if (!this._followingOrder() || !deliveryId) return this._cancelArrivals();
 
     const plan = () => planWatch(this.settings.get("delivery_eta_start"), this.settings.get("delivery_eta_end"),
-      arrivalOf(this._positionOf(deliveryId)), flows["minutes"].length > 0, Date.now());
+      arrivalOf(this._positionOf(deliveryId)), minutes.length > 0, Date.now());
 
     const first = plan();
-    if (first === null) return this._cancelArrivals();
+    if (first === null) return this._forgetVan();
     if ("opensIn" in first) return this._watchVanIn(first["opensIn"], watch);
 
     // half the interval, so an answer from the round before is never new enough
     await this._refreshPositionWhenStale(deliveryId, first["interval"] / 2);
     if (this._stopped || watch !== this._vanWatch) return;
 
-    this._planArrivals(deliveryId, flows["minutes"]);
+    this._planArrivals(deliveryId, minutes);
     this._logProblem("Following the van", null);
 
     const next = plan();
-    if (next !== null && "interval" in next) this._watchVanIn(next["interval"], watch);
+    if (next === null) return this._forgetVan();
+    if ("interval" in next) this._watchVanIn(next["interval"], watch);
+  }
+
+  // A delivery nobody is asking about any more has no live arrival either: what
+  // was last heard would otherwise stay in the token as if it were news.
+  _forgetVan() {
+    this._cancelArrivals();
+    this._position = null;
+    this.setToken('orderDeliveryLiveEta', "");
   }
 
   _positionOf(deliveryId: string): TrackedPosition | null {

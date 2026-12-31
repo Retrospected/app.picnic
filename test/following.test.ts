@@ -41,6 +41,7 @@ async function boot(t: TestContext, options: { minutes?: number[], settings?: Re
   }, options.settings);
   const fired: { card: string, tokens: any, state: any }[] = [];
   const updated: Record<string, () => void> = {};
+  const tokens: Record<string, unknown> = {};
   const picnic = { summary: [] as unknown[], van: null as Van | null, asked: 0, minutes: options.minutes || [] };
 
   const trigger = (id: string) => ({
@@ -66,7 +67,7 @@ async function boot(t: TestContext, options: { minutes?: number[], settings?: Re
     i18n: { getLanguage: () => "en" },
     __: (key: string) => key,
     flow: {
-      createToken: async () => ({ setValue: async () => { } }),
+      createToken: async (id: string) => ({ setValue: async (value: unknown) => { tokens[id] = value; } }),
       unregisterToken: async () => { },
       getTriggerCard: trigger, getConditionCard: card, getActionCard: card
     },
@@ -100,7 +101,7 @@ async function boot(t: TestContext, options: { minutes?: number[], settings?: Re
   });
 
   return {
-    account, settings, picnic, updated,
+    account, settings, picnic, updated, tokens,
     cards: (id: string) => fired.filter(entry => entry.card == id),
     names: () => fired.map(entry => entry.card),
     poll: async () => { await account.pollOrder(); await settle(); },
@@ -233,15 +234,49 @@ test('a next order that cannot wait gets the widget right away', async t => {
   assert.strictEqual((await account.getDeliveryWidgetState()).state, "ordered");
 });
 
-test('without a flow about the van Picnic is not asked where it is', async t => {
-  const { picnic, poll, pass } = await boot(t);
+test('without a flow or a dashboard the van is followed every minute, and the token says when it arrives', async t => {
+  const { picnic, poll, pass, tokens } = await boot(t);
+  const live = () => tokens["order_deliveryliveeta"];
 
   picnic.summary = [order("A", HOUR, eta2(HOUR))];
   await poll();
-  await pass(10 * MINUTE);
+  await pass(5 * MINUTE);
+  assert.strictEqual(live(), "", "the van has not left");
 
-  // once, for telling the dashboards about the order
-  assert.ok(picnic.asked <= 1, "asked " + picnic.asked + " times");
+  picnic.van = { inProgress: true, eta: 70 * MINUTE };
+  await pass(MINUTE);
+  assert.strictEqual(live(), "13:10");
+
+  picnic.van.eta = 75 * MINUTE;
+  await pass(MINUTE);
+  assert.strictEqual(live(), "13:15");
+
+  // inside the window as well: nothing is counting down
+  await pass(55 * MINUTE);
+  const before = picnic.asked;
+  await pass(10 * MINUTE);
+  assert.ok(Math.abs(picnic.asked - before - 10) <= 1, "asked " + (picnic.asked - before) + " times in ten minutes");
+
+  picnic.summary = [];
+  await poll();
+  assert.strictEqual(live(), "", "delivered");
+});
+
+test('a delivery that is never seen to be made does not leave an old arrival in the token', async t => {
+  const { account, picnic, poll, pass, tokens } = await boot(t);
+
+  picnic.van = { inProgress: true, eta: 10 * MINUTE };
+  picnic.summary = [order("A", 5 * MINUTE, eta2(5 * MINUTE))];
+  await poll();
+  assert.strictEqual(tokens["order_deliveryliveeta"], "12:10");
+
+  await pass(3 * HOUR + 30 * MINUTE, 30 * SECOND);
+  assert.strictEqual(tokens["order_deliveryliveeta"], "");
+
+  const asked = picnic.asked;
+  await pass(10 * MINUTE, 30 * SECOND);
+  assert.strictEqual(picnic.asked, asked);
+  assert.strictEqual(account.settings.get("order_status"), "delivery_announced");
 });
 
 test('the van is asked about from three hours before the window, every minute, and every ten seconds inside it', async t => {
@@ -329,7 +364,7 @@ test('a restart on the way does not repeat what the flows already heard', async 
   assert.deepStrictEqual(names().filter(name => name.startsWith("driver_")), []);
 });
 
-test('saving the first flow about the van has it followed from then on', async t => {
+test('a flow saved while the van is on its way is still in time', async t => {
   const { picnic, poll, pass, updated, cards } = await boot(t);
 
   picnic.summary = [order("A", HOUR, eta2(HOUR))];
@@ -385,4 +420,16 @@ test('signing out and in again starts the polling again', async t => {
   await pass(6 * HOUR + MINUTE, 10 * MINUTE);
 
   assert.deepStrictEqual(names(), ["groceries_ordered"]);
+});
+
+test('signing out while the van is on its way empties the token', async t => {
+  const { account, picnic, poll, tokens } = await boot(t);
+
+  picnic.van = { inProgress: true, eta: 10 * MINUTE };
+  picnic.summary = [order("A", 5 * MINUTE, eta2(5 * MINUTE))];
+  await poll();
+  assert.strictEqual(tokens["order_deliveryliveeta"], "12:10");
+
+  await account.signOut();
+  assert.strictEqual(tokens["order_deliveryliveeta"], "");
 });

@@ -121,11 +121,10 @@ reads as "nothing to say yet" rather than as a failure.
 points, plus the driver's name and photo and the destination address. Not
 used: it is personal data with nothing on it a dashboard needs.
 
-The app asks for the position from three hours before the announced window,
-while a dashboard shows the widget or a flow uses one of the two driver
-triggers: at most once a minute, and every ten seconds for "Driver arrives in"
-during the window or once `eta` is within ten minutes (`lib/vanwatch.ts`). That
-trigger counts back from `eta`, or from `eta_window.start` when there is none.
+The app asks for the position from three hours before the announced window until
+the delivery, or three hours after the window when that is never seen: once a
+minute, and every ten seconds while a flow uses "Driver arrives in", during the
+window or once `eta` is within ten minutes (`lib/vanwatch.ts`). That trigger counts back from `eta`, or from `eta_window.start` when there is none.
 
 ## Cart
 
