@@ -5,7 +5,7 @@ import type Homey from 'homey';
 import Utils from './utils';
 import type Picnic from '../app';
 import { LOGIN_KEYS, ORDER_KEYS, type SettingsStore } from './accounts';
-import { deriveOrderEvent, windowTriggersStillApply, deriveOrderFacts, type OrderEvent, type OrderFacts } from './orderevent';
+import { deriveOrderEvent, windowTriggersStillApply, deriveOrderFacts, openDeliveries, orderedEvent, type OrderEvent, type OrderFacts } from './orderevent';
 import { deriveDeliveryState, orderCheckDue, type DeliveryInView } from './deliverystate';
 import { parseCart, type Cart } from './cartresponse';
 import { parsePosition, type Position } from './positionresponse';
@@ -790,139 +790,7 @@ export default class Account {
     return new Promise((resolve, reject) => {
       if (this.settings.getKeys().indexOf("x-picnic-auth") > -1 && this.settings.getKeys().indexOf("username") > -1 && this.settings.getKeys().indexOf("password") > -1) {
         this.debug("Polling for new order info")
-        this.getOrderStatus().then(async orderEvent => {
-          this.debug("Processing order info")
-          if (orderEvent == null) {
-            this.debug("Nothing to do, the order status did not change")
-            return
-          }
-          if (this._isUnauthorized(orderEvent)) {
-            throw toError(orderEvent, "Picnic rejected the auth token while polling");
-          }
-          else if (orderEvent instanceof Error) {
-            this.debug("Order retrieving failed, connectivity issues?")
-            throw toError(orderEvent, "The order status could not be retrieved");
-          }
-          else {
-            this.debug("Order_status has changed! Changing tokens, settings and firing the trigger accordingly.")
-            if (orderEvent["event"] == 'groceries_ordered') {
-              this.debug("Order changed to groceries_ordered, firing trigger")
-              const eta_start = this.app.formatEtaTime(orderEvent["eta1_start"])
-              const eta_end = this.app.formatEtaTime(orderEvent["eta1_end"])
-              const eta_date = this.app.formatEtaDate(orderEvent["eta1_start"])
-              const price = orderEvent["price"]
-
-              const data = { 'price': price, 'eta_start': eta_start, 'eta_end': eta_end, 'eta_date': eta_date }
-
-              this.info("Firing the groceries ordered trigger, delivery on " + eta_date + " between " + eta_start + " and " + eta_end + ", price " + price)
-              await this.app.fireTrigger('groceries_ordered', this, data)
-
-              this.setToken('orderPrice', price)
-              this.setToken('orderStatus', "groceries_ordered")
-              this.setToken('orderDeliveryDate', eta_date)
-              this.setToken('orderDeliveryStartWindow', eta_start)
-              this.setToken('orderDeliveryEndWindow', eta_end)
-
-              this.settings.set("order_status", "groceries_ordered")
-              this.settings.set("order_price", price)
-              this.settings.set("delivery_eta_start", orderEvent["eta1_start"])
-              this.settings.set("delivery_eta_end", orderEvent["eta1_end"])
-              this.settings.set("delivery_date", eta_date)
-
-              // a new order has nothing announced, no van on the road and
-              // nothing delivered yet, and what the previous one left
-              // behind is about that one
-              this.settings.unset("delivery_announced_at")
-              this.settings.unset("delivery_underway_at")
-              this.settings.unset("delivery_time")
-              this._position = null
-
-              this.debug("Updating poll interval to " + ORDERED_POLL_INTERVAL / 1000 / 60 + " minutes");
-              this.changeInterval(ORDERED_POLL_INTERVAL);
-            }
-            else if (orderEvent["event"] == 'delivery_announced') {
-              this.debug("Order changed to delivery_announced, firing trigger")
-              const tokens = this.app._etaTokens(orderEvent["eta2_start"], orderEvent["eta2_end"])
-
-              this.info("Firing the delivery announced trigger, window on " + tokens["eta_date"] + " between " + tokens["eta_start"] + " and " + tokens["eta_end"])
-              await this.app.fireTrigger('delivery_announced', this, tokens)
-
-              this.setToken('orderStatus', "delivery_announced")
-              this.setToken('orderDeliveryDate', tokens["eta_date"])
-              this.setToken('orderDeliveryStartWindow', tokens["eta_start"])
-              this.setToken('orderDeliveryEndWindow', tokens["eta_end"])
-
-              this.settings.set("order_status", "delivery_announced")
-              this.settings.set("delivery_eta_start", orderEvent["eta2_start"])
-              this.settings.set("delivery_eta_end", orderEvent["eta2_end"])
-              this.settings.set("delivery_date", tokens["eta_date"])
-
-              // when Picnic said so, for the record; the widget's bar fills
-              // from the moment the van leaves, which is later
-              this.settings.set("delivery_announced_at", new Date().toISOString())
-
-              // takes care of the poll interval for this window as well
-              await this.createDeliverySchedule(orderEvent["eta2_start"], orderEvent["eta2_end"]);
-            }
-            else if (orderEvent["event"] == 'delivery_eta_updated') {
-              const tokens = this.app._etaTokens(orderEvent["eta2_start"], orderEvent["eta2_end"])
-
-              this.info("Picnic moved the delivery window to " + tokens["eta_date"] + " between " + tokens["eta_start"] + " and " + tokens["eta_end"] + ", rescheduling")
-
-              this.setToken('orderDeliveryDate', tokens["eta_date"])
-              this.setToken('orderDeliveryStartWindow', tokens["eta_start"])
-              this.setToken('orderDeliveryEndWindow', tokens["eta_end"])
-
-              this.settings.set("delivery_eta_start", orderEvent["eta2_start"])
-              this.settings.set("delivery_eta_end", orderEvent["eta2_end"])
-              this.settings.set("delivery_date", tokens["eta_date"])
-
-              // deliberately not moving delivery_announced_at along with the
-              // window: the announcement happened when it happened, and
-              // restarting the bar on every refinement would have it crawl
-              // towards a delivery that keeps stepping away from it
-
-              // deliberately no delivery_announced trigger: the
-              // announcement already happened and firing it again
-              // would notify everyone twice
-              await this.createDeliverySchedule(orderEvent["eta2_start"], orderEvent["eta2_end"]);
-            }
-            else if (orderEvent["event"] == 'groceries_delivered') {
-              this.debug("Order changed to groceries_delivered, firing trigger")
-
-              this.pruneDeliverySchedule(orderEvent["delivery_time"])
-
-              // the van has been and gone
-              this.settings.unset("delivery_underway_at")
-              this._position = null
-
-              // the delivery this trigger is about, so a flow does not
-              // have to read the global tokens to know what arrived
-              const data = Object.assign(
-                this.app._etaTokens(this.settings.get("delivery_eta_start"), this.settings.get("delivery_eta_end")),
-                { 'delivery_time': this.app.formatEtaTime(orderEvent["delivery_time"]) }
-              )
-
-              this.info("Firing the groceries delivered trigger, delivered at " + data["delivery_time"])
-              await this.app.fireTrigger('groceries_delivered', this, data)
-
-              await this.setToken('orderStatus', "groceries_delivered")
-
-              this.changeInterval(DEFAULT_POLL_INTERVAL);
-
-              this.settings.set("order_status", "groceries_delivered")
-
-              // the moment itself rather than the formatted token, so the
-              // widget can tell a delivery from an hour ago apart from one
-              // from this morning
-              this.settings.set("delivery_time", orderEvent["delivery_time"])
-            }
-
-            // the dashboard has no reason to ask, so a change has to find its
-            // way to an open widget by itself
-            await this._publishDeliveryState()
-          }
-        })
+        this.getOrderStatus().then(summary => this._processSummary(summary))
           .then(() => this._logProblem("Polling Picnic", null), error => this._pollFailed(error))
           .then(() => resolve(), error => {
             // nothing else is left to report a
@@ -952,6 +820,236 @@ export default class Account {
         resolve()
       }
     });
+  }
+
+  // Acts on what Picnic answered. A delivery that ended is followed by a look
+  // at the same answer for the next one due, so that one is followed from the
+  // same poll on rather than from the next, which can be hours away.
+  async _processSummary(summary: unknown) {
+    this.debug("Processing order info")
+
+    this._knowOpenOrders(summary);
+
+    var changed = false;
+
+    for (;;) {
+      const status = this.settings.get("order_status");
+      const followedId = this.settings.get("delivery_id");
+
+      const orderEvent = deriveOrderEvent(summary, status, {
+        "start": this.settings.get("delivery_eta_start"),
+        "end": this.settings.get("delivery_eta_end")
+      }, undefined, followedId);
+
+      // read on every poll rather than off an event: an order placed
+      // before this app version knew about cut off times would
+      // otherwise never get one
+      const facts = deriveOrderFacts(summary, status, followedId);
+
+      if (orderEvent == null) {
+        this.debug("Order status did not change, current order status: " + status)
+        this._storeOrderFacts(facts);
+        break;
+      }
+
+      this.info("Order status changed from " + (status || "unknown") + " to " + orderEvent["event"])
+      await this._handleOrderEvent(orderEvent, facts, summary);
+
+      // only now: a failure halfway has the next poll see the same change again
+      this._storeOrderFacts(facts);
+      changed = true;
+
+      // an account that was removed meanwhile no longer writes its status, so
+      // it would be told about the same delivery forever
+      if (this._stopped || orderEvent["event"] != "groceries_delivered") break;
+    }
+
+    await this._announceLaterOrders(summary);
+
+    // the dashboard has no reason to ask, so a change has to find its
+    // way to an open widget by itself
+    if (changed) await this._publishDeliveryState()
+  }
+
+  // The orders the groceries ordered trigger has fired for. An order is
+  // announced when it is placed, which can be long before it is the one being
+  // followed, and not a second time when it is.
+  _announcedOrders(): string[] {
+    const known = this.settings.get("orders_announced");
+    return Array.isArray(known) ? known : [];
+  }
+
+  _rememberOrder(deliveryId: string | null) {
+    const known = this._announcedOrders();
+    if (deliveryId !== null && known.indexOf(deliveryId) == -1) this.settings.set("orders_announced", known.concat(deliveryId));
+  }
+
+  // Brings that list up to date with what is still open. Without a list, on
+  // the first poll after an update or a sign-in, the orders that are already
+  // there are old news, except the one an app following nothing starts on.
+  _knowOpenOrders(summary: unknown) {
+    if (!Array.isArray(summary)) return;
+
+    const open = openDeliveries(summary)
+      .map(delivery => delivery["delivery_id"])
+      .filter(id => typeof id == 'string' && id != "");
+    const stored = this.settings.get("orders_announced");
+    const status = this.settings.get("order_status");
+    const following = status == "groceries_ordered" || status == "delivery_announced";
+
+    const known = Array.isArray(stored) ? open.filter(id => stored.indexOf(id) != -1) : open.slice(following ? 0 : 1);
+
+    if (!Array.isArray(stored) || known.length != stored.length) this.settings.set("orders_announced", known);
+  }
+
+  // Fires the groceries ordered trigger, unless it already did for this order.
+  async _announceOrder(ordered: Extract<OrderEvent, { event: "groceries_ordered" }>, deliveryId: string | null) {
+    const data = Object.assign({ 'price': ordered["price"] }, this.app._etaTokens(ordered["eta1_start"], ordered["eta1_end"]));
+
+    if (deliveryId === null || this._announcedOrders().indexOf(deliveryId) == -1) {
+      this.info("Firing the groceries ordered trigger, delivery on " + data["eta_date"] + " between " + data["eta_start"] + " and " + data["eta_end"] + ", price " + data["price"])
+      await this.app.fireTrigger('groceries_ordered', this, data)
+      this._rememberOrder(deliveryId);
+    }
+
+    return data;
+  }
+
+  // An order placed for after the one being followed is still an order that
+  // was placed, so its flows hear about it now. The tokens, the widget and
+  // the schedule stay with the first delivery due.
+  async _announceLaterOrders(summary: unknown) {
+    for (const delivery of openDeliveries(summary)) {
+      const id = delivery["delivery_id"];
+      if (typeof id != 'string' || id == "" || id == this.settings.get("delivery_id")) continue;
+
+      await this._announceOrder(orderedEvent(delivery), id);
+    }
+  }
+
+  async _handleOrderEvent(orderEvent: OrderEvent, facts: OrderFacts, summary: unknown) {
+    this.debug("Order_status has changed! Changing tokens, settings and firing the trigger accordingly.")
+    if (orderEvent["event"] == 'groceries_ordered') {
+      this.debug("Order changed to groceries_ordered, following it")
+      const { price, eta_start, eta_end, eta_date } = await this._announceOrder(orderEvent, facts["deliveryId"])
+
+      // this order comes before one that was already announced, whose
+      // triggers are planned again when it is that one's turn
+      if (this.settings.get("order_status") == "delivery_announced") this.cancelDeliverySchedule();
+
+      this.setToken('orderPrice', price)
+      this.setToken('orderStatus', "groceries_ordered")
+      this.setToken('orderDeliveryDate', eta_date)
+      this.setToken('orderDeliveryStartWindow', eta_start)
+      this.setToken('orderDeliveryEndWindow', eta_end)
+
+      this.settings.set("order_status", "groceries_ordered")
+      this.settings.set("order_price", price)
+      this.settings.set("delivery_eta_start", orderEvent["eta1_start"])
+      this.settings.set("delivery_eta_end", orderEvent["eta1_end"])
+      this.settings.set("delivery_date", eta_date)
+
+      // a new order has nothing announced, no van on the road and
+      // nothing delivered yet, and what the previous one left
+      // behind is about that one
+      this.settings.unset("delivery_announced_at")
+      this.settings.unset("delivery_underway_at")
+      this.settings.unset("delivery_time")
+      this._position = null
+
+      this.debug("Updating poll interval to " + ORDERED_POLL_INTERVAL / 1000 / 60 + " minutes");
+      this.changeInterval(ORDERED_POLL_INTERVAL);
+    }
+    else if (orderEvent["event"] == 'delivery_announced') {
+      this.debug("Order changed to delivery_announced, firing trigger")
+      const tokens = this.app._etaTokens(orderEvent["eta2_start"], orderEvent["eta2_end"])
+
+      this.info("Firing the delivery announced trigger, window on " + tokens["eta_date"] + " between " + tokens["eta_start"] + " and " + tokens["eta_end"])
+      await this.app.fireTrigger('delivery_announced', this, tokens)
+
+      this.setToken('orderStatus', "delivery_announced")
+      this.setToken('orderDeliveryDate', tokens["eta_date"])
+      this.setToken('orderDeliveryStartWindow', tokens["eta_start"])
+      this.setToken('orderDeliveryEndWindow', tokens["eta_end"])
+
+      this.settings.set("order_status", "delivery_announced")
+      this.settings.set("delivery_eta_start", orderEvent["eta2_start"])
+      this.settings.set("delivery_eta_end", orderEvent["eta2_end"])
+      this.settings.set("delivery_date", tokens["eta_date"])
+
+      // already announced when its turn came, so it never went through
+      // being ordered, and what is stored is about the one before it
+      const delivery = openDeliveries(summary)[0]
+      if (delivery && facts["deliveryId"] && facts["deliveryId"] != this.settings.get("delivery_id")) {
+        const price = orderedEvent(delivery)["price"]
+        this.setToken('orderPrice', price)
+        this.settings.set("order_price", price)
+        this.settings.unset("delivery_underway_at")
+        this.settings.unset("delivery_time")
+        this._position = null
+      }
+      this._rememberOrder(facts["deliveryId"])
+
+      // when Picnic said so, for the record; the widget's bar fills
+      // from the moment the van leaves, which is later
+      this.settings.set("delivery_announced_at", new Date().toISOString())
+
+      // takes care of the poll interval for this window as well
+      await this.createDeliverySchedule(orderEvent["eta2_start"], orderEvent["eta2_end"]);
+    }
+    else if (orderEvent["event"] == 'delivery_eta_updated') {
+      const tokens = this.app._etaTokens(orderEvent["eta2_start"], orderEvent["eta2_end"])
+
+      this.info("Picnic moved the delivery window to " + tokens["eta_date"] + " between " + tokens["eta_start"] + " and " + tokens["eta_end"] + ", rescheduling")
+
+      this.setToken('orderDeliveryDate', tokens["eta_date"])
+      this.setToken('orderDeliveryStartWindow', tokens["eta_start"])
+      this.setToken('orderDeliveryEndWindow', tokens["eta_end"])
+
+      this.settings.set("delivery_eta_start", orderEvent["eta2_start"])
+      this.settings.set("delivery_eta_end", orderEvent["eta2_end"])
+      this.settings.set("delivery_date", tokens["eta_date"])
+
+      // deliberately not moving delivery_announced_at along with the
+      // window: the announcement happened when it happened, and
+      // restarting the bar on every refinement would have it crawl
+      // towards a delivery that keeps stepping away from it
+
+      // deliberately no delivery_announced trigger: the
+      // announcement already happened and firing it again
+      // would notify everyone twice
+      await this.createDeliverySchedule(orderEvent["eta2_start"], orderEvent["eta2_end"]);
+    }
+    else if (orderEvent["event"] == 'groceries_delivered') {
+      this.debug("Order changed to groceries_delivered, firing trigger")
+
+      this.pruneDeliverySchedule(orderEvent["delivery_time"])
+
+      // the van has been and gone
+      this.settings.unset("delivery_underway_at")
+      this._position = null
+
+      // the delivery this trigger is about, so a flow does not
+      // have to read the global tokens to know what arrived
+      const data = Object.assign(
+        this.app._etaTokens(this.settings.get("delivery_eta_start"), this.settings.get("delivery_eta_end")),
+        { 'delivery_time': this.app.formatEtaTime(orderEvent["delivery_time"]) }
+      )
+
+      this.info("Firing the groceries delivered trigger, delivered at " + data["delivery_time"])
+      await this.app.fireTrigger('groceries_delivered', this, data)
+
+      await this.setToken('orderStatus', "groceries_delivered")
+
+      this.changeInterval(DEFAULT_POLL_INTERVAL);
+
+      this.settings.set("order_status", "groceries_delivered")
+
+      // the moment itself rather than the formatted token, so the
+      // widget can tell a delivery from an hour ago apart from one
+      // from this morning
+      this.settings.set("delivery_time", orderEvent["delivery_time"])
+    }
   }
 
   // Everything that goes wrong while polling ends up here. It used to become
@@ -1504,6 +1602,8 @@ export default class Account {
 
   async resetOrderStatus() {
     this.settings.set("order_status", "");
+    // the order that is open is announced again after a reset
+    this.settings.unset("orders_announced");
   }
 
   // Whether Picnic still accepts the token we have. Only Picnic refusing the
@@ -1606,7 +1706,8 @@ export default class Account {
       req.end();
     });
   }
-  async getOrderStatus(): Promise<OrderEvent | null> {
+  // What Picnic says about the deliveries that are open, as it said it.
+  async getOrderStatus(): Promise<unknown> {
     return new Promise((resolve, reject) => {
       this.utils.getOrderStatus().then(content => {
         if (DEBUG) {
@@ -1631,24 +1732,7 @@ export default class Account {
           return reject(toError(exception, "The order info from Picnic could not be read, it answered " + describeBody(content)));
         }
 
-        // read on every poll rather than off an event: an order placed
-        // before this app version knew about cut off times would
-        // otherwise never get one
-        this._storeOrderFacts(deriveOrderFacts(summary));
-
-        const previousStatus = this.settings.get("order_status")
-        const orderEvent = deriveOrderEvent(summary, previousStatus, {
-          "start": this.settings.get("delivery_eta_start"),
-          "end": this.settings.get("delivery_eta_end")
-        });
-
-        if (orderEvent == null) {
-          this.debug("Order status did not change, current order status: " + previousStatus)
-          return resolve(null)
-        }
-
-        this.info("Order status changed from " + (previousStatus || "unknown") + " to " + orderEvent["event"])
-        return resolve(orderEvent)
+        return resolve(summary)
       })
         .catch(error => {
           this._logProblem("Retrieving the order", describeError(error))
