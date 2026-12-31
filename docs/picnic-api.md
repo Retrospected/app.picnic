@@ -101,7 +101,9 @@ then on.
 
 ## Where the van is
 
-**`GET /deliveries/{id}/position`**: the van on its route. Not seen live yet;
+**`GET /deliveries/{id}/position`**: the van on its route. The live window
+and `eta` were right on one real delivery, within a minute of the doorbell at
+the end and twelve minutes off when the van left; the rest of
 the shape is the one the typed Go client and Home Assistant model, and Home
 Assistant notes it is "only available shortly before the actual delivery" and
 answers with an **empty body** until then, which `lib/positionresponse.ts`
