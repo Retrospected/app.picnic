@@ -242,11 +242,11 @@ class Picnic extends Homey.App {
       this.accountList().forEach(account => account.rescheduleDeliverySoon().catch(error => this.homey.error(error)));
     });
 
-    // the van is only watched for the flows about it, so the first of those
-    // has the watch start
-    ['driver_underway', 'driver_arriving'].forEach(id => this._triggers[id].on('update', () => {
+    // how closely the van is watched, and when these flows are due, goes by the
+    // minutes they ask for
+    this._triggers['driver_arriving'].on('update', () => {
       this.accountList().forEach(account => account.watchVan());
-    }));
+    });
   }
 
   /**
@@ -272,16 +272,10 @@ class Picnic extends Homey.App {
     return [...new Set(values.map(args => args["minutes"] as number))];
   }
 
-  // What the flows about the van ask for: whether there are any, and how many
-  // minutes before the arrival they want to know, each once.
-  async vanFlows(): Promise<{ any: boolean, minutes: number[] }> {
-    const underway: PicnicJson[] = await this._triggers['driver_underway'].getArgumentValues();
-    const arriving: PicnicJson[] = await this._triggers['driver_arriving'].getArgumentValues();
-
-    return {
-      "any": underway.length > 0 || arriving.length > 0,
-      "minutes": [...new Set(arriving.map(args => args["minutes"] as number))].filter(minutes => typeof minutes == 'number')
-    };
+  // How many minutes before the van arrives the flows want to know, each once.
+  async driverArrivingMinutes(): Promise<number[]> {
+    const values: PicnicJson[] = await this._triggers['driver_arriving'].getArgumentValues();
+    return [...new Set(values.map(args => args["minutes"] as number))].filter(minutes => typeof minutes == 'number');
   }
 
   // Fires the "barcode scanned" card for a barcode that came in via the

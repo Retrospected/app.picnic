@@ -41,7 +41,7 @@ Polling the status of your Picnic account and providing trigger flowcards based 
 
 With more than one order open, the app follows the one that is delivered first, and moves on to the next once that has been delivered. "Groceries have been ordered" fires when an order is placed, also for one that has to wait its turn.
 
-The two driver triggers have Picnic asked where the van is, from three hours before the window: every minute, and for "Driver arrives in" every ten seconds during the window or once the driver is within ten minutes. Without a flow using them, only an open dashboard has Picnic asked.
+From three hours before the window until the delivery, the app asks Picnic every minute where the van is. When a flow uses "Driver arrives in", it asks every ten seconds during the window, or once the driver is within ten minutes.
 
 ## Dashboard Widget
 A "Delivery" widget for Homey Dashboards, which shows the one thing a screen on
@@ -238,6 +238,7 @@ The following order specific global tokens are available:
 - Delivery status
 - Start of the delivery window
 - End of the delivery window
+- Live arrival time of the driver: when Picnic expects the driver now, for example 12:01. It is filled from the moment the driver has started the route until the groceries are delivered, and empty the rest of the time, so a flow that can run at any moment should allow for that. It is brought up to date every minute, and can still move by quite a bit early in the route
 
 Every account has its own set. Once there is more than one account, each token's title says which account it belongs to.
 

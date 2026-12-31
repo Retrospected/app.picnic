@@ -1,5 +1,5 @@
-// When to ask Picnic where the van is on behalf of the flows about it, and when
-// those flows are due. Kept free of Homey APIs so it can be unit tested on its
+// When to ask Picnic where the van is, for the live arrival token and the flows
+// about the van, and when those flows are due. Kept free of Homey APIs so it can be unit tested on its
 // own, like the rest of the decision logic in this folder.
 
 import type { Position } from './positionresponse';
