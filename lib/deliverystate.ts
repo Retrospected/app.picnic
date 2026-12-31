@@ -402,6 +402,43 @@ export function deriveDeliveryState(stored: StoredDelivery): DeliveryState {
   return { ...nothing, "chosenSlot": chosenSlotInView(stored["cart"], now) };
 }
 
+// A delivery that was made while another order was already open.
+export interface LastDelivery {
+  id: string;
+  etaStart: string | null;
+  etaEnd: string | null;
+  deliveredAt: string;
+  price: number | null;
+}
+
+/**
+ * Whether the widget still shows the delivery that was just made, although the
+ * app is following the next order already. That order gets the widget as soon
+ * as it has something to say that cannot wait: its window drawing near, or the
+ * deadline to add to it.
+ *
+ * @param last the delivery that was made, as the app stored it
+ * @param next the order being followed since
+ * @param now the moment to decide for, in milliseconds
+ */
+export function lastDeliveryShown(
+  last: Partial<LastDelivery> | null | undefined,
+  next: { id: string | null | undefined, etaStart: string | null | undefined, cutOffAt: string | null | undefined },
+  now: number
+): last is LastDelivery {
+  if (last === null || typeof last != 'object' || !last["id"] || last["id"] === next["id"]) return false;
+
+  const deliveredAt = moment(last["deliveredAt"]);
+  if (deliveredAt === null || now < deliveredAt || now - deliveredAt >= DELIVERED_VISIBLE_FOR) return false;
+
+  // without a window there is no telling that the next one can wait
+  const start = moment(next["etaStart"]);
+  if (start === null || start - now < DELIVERED_VISIBLE_FOR) return false;
+
+  const cutOff = moment(next["cutOffAt"]);
+  return cutOff === null || cutOff <= now || cutOff - now >= DELIVERED_VISIBLE_FOR;
+}
+
 /**
  * Whether a widget showing this state should have the app ask Picnic about
  * orders now, rather than wait for the next poll.

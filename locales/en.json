@@ -83,7 +83,8 @@
         "delivery": {
             "date": "Delivery date",
             "startwindow": "Start of the delivery window",
-            "endwindow": "End of the delivery window"
+            "endwindow": "End of the delivery window",
+            "liveeta": "Live arrival time of the driver"
         }
     },
     "notifications": {

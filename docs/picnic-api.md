@@ -55,6 +55,10 @@ for all). A list of deliveries, newest first:
 | `delivery_time.start`, `.end` | when the driver arrived and left |
 | `orders[].total_price` | per order; a delivery can carry several, and Home Assistant sums them the same way. Whether it includes deposit is not documented |
 
+The order of the list says nothing about which delivery comes first, so the app
+follows the open one with the earliest `eta2.start`, or `slot.window_start`
+when that is not announced yet.
+
 A delivered order usually **drops out** of `["CURRENT"]` rather than turning up
 with a `delivery_time`, which is why the app reads an empty list as "delivered"
 — but only when it was following an order: for anyone else it just means
@@ -97,7 +101,9 @@ then on.
 
 ## Where the van is
 
-**`GET /deliveries/{id}/position`**: the van on its route. Not seen live yet;
+**`GET /deliveries/{id}/position`**: the van on its route. The live window
+and `eta` were right on one real delivery, within a minute of the doorbell at
+the end and twelve minutes off when the van left; the rest of
 the shape is the one the typed Go client and Home Assistant model, and Home
 Assistant notes it is "only available shortly before the actual delivery" and
 answers with an **empty body** until then, which `lib/positionresponse.ts`
@@ -116,7 +122,10 @@ points, plus the driver's name and photo and the destination address. Not
 used: it is personal data with nothing on it a dashboard needs.
 
 The app asks for the position from three hours before the announced window,
-at most once a minute, and only while a dashboard shows the widget.
+while a dashboard shows the widget or a flow uses one of the two driver
+triggers: at most once a minute, and every ten seconds for "Driver arrives in"
+during the window or once `eta` is within ten minutes (`lib/vanwatch.ts`). That
+trigger counts back from `eta`, or from `eta_window.start` when there is none.
 
 ## Cart
 

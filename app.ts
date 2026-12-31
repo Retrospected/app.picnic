@@ -23,14 +23,15 @@ const TOKENS: { name: TokenName, id: string, type: 'string' | 'number', title: s
   { name: 'orderPrice', id: 'order_price', type: 'number', title: 'tokens.order.price' },
   { name: 'orderDeliveryDate', id: 'order_deliverydate', type: 'string', title: 'tokens.delivery.date' },
   { name: 'orderDeliveryStartWindow', id: 'order_deliverystartwindow', type: 'string', title: 'tokens.delivery.startwindow' },
-  { name: 'orderDeliveryEndWindow', id: 'order_deliveryendwindow', type: 'string', title: 'tokens.delivery.endwindow' }
+  { name: 'orderDeliveryEndWindow', id: 'order_deliveryendwindow', type: 'string', title: 'tokens.delivery.endwindow' },
+  { name: 'orderDeliveryLiveEta', id: 'order_deliveryliveeta', type: 'string', title: 'tokens.delivery.liveeta' }
 ];
 
 // The trigger cards. Each fires for every account, and hands the flow the
 // name of the account it fired for, so a flow built when there was only one
 // account goes on working, and a flow that cares can tell them apart.
 const TRIGGERS = ['groceries_ordered', 'delivery_announced', 'delivery_soon', 'groceries_delivered',
-  'delivery_announced_begin_time', 'delivery_announced_end_time', 'barcode_webhook'];
+  'delivery_announced_begin_time', 'delivery_announced_end_time', 'driver_underway', 'driver_arriving', 'barcode_webhook'];
 
 // What an account argument holds, as Homey stores what autocomplete offered.
 interface AccountArgument {
@@ -231,7 +232,7 @@ class Picnic extends Homey.App {
     this._triggers = {};
 
     TRIGGERS.forEach(id => {
-      this._triggers[id] = this._triggerCard(id, id == 'delivery_soon'
+      this._triggers[id] = this._triggerCard(id, id == 'delivery_soon' || id == 'driver_arriving'
         ? (args, state) => args.minutes === state.minutes
         : undefined);
     });
@@ -240,6 +241,12 @@ class Picnic extends Homey.App {
     this._triggers['delivery_soon'].on('update', () => {
       this.accountList().forEach(account => account.rescheduleDeliverySoon().catch(error => this.homey.error(error)));
     });
+
+    // the van is only watched for the flows about it, so the first of those
+    // has the watch start
+    ['driver_underway', 'driver_arriving'].forEach(id => this._triggers[id].on('update', () => {
+      this.accountList().forEach(account => account.watchVan());
+    }));
   }
 
   /**
@@ -263,6 +270,18 @@ class Picnic extends Homey.App {
   async deliverySoonMinutes(account: Account): Promise<number[]> {
     const values: PicnicJson[] = await this._triggers['delivery_soon'].getArgumentValues();
     return [...new Set(values.map(args => args["minutes"] as number))];
+  }
+
+  // What the flows about the van ask for: whether there are any, and how many
+  // minutes before the arrival they want to know, each once.
+  async vanFlows(): Promise<{ any: boolean, minutes: number[] }> {
+    const underway: PicnicJson[] = await this._triggers['driver_underway'].getArgumentValues();
+    const arriving: PicnicJson[] = await this._triggers['driver_arriving'].getArgumentValues();
+
+    return {
+      "any": underway.length > 0 || arriving.length > 0,
+      "minutes": [...new Set(arriving.map(args => args["minutes"] as number))].filter(minutes => typeof minutes == 'number')
+    };
   }
 
   // Fires the "barcode scanned" card for a barcode that came in via the

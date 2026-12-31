@@ -50,7 +50,7 @@ export const ACCOUNT_KEYS = [
   'x-picnic-auth', 'x-picnic-auth-pending', '2fa_pending', '2fa_code_requested_at', '2fa_signin_required',
   'order_status', 'order_price', 'order_checked_at',
   'delivery_eta_start', 'delivery_eta_end', 'delivery_date', 'delivery_announced_at', 'delivery_underway_at',
-  'delivery_time', 'delivery_cut_off', 'delivery_id',
+  'delivery_time', 'delivery_cut_off', 'delivery_id', 'orders_announced', 'last_delivery', 'arrival_announced',
   'additemLock', 'barcodeWebhookSecret'
 ];
 
@@ -95,7 +95,7 @@ export const LOGIN_KEYS = ['username', 'password',
 // for an account nobody is signed in to.
 export const ORDER_KEYS = ['order_status', 'order_price', 'order_checked_at',
   'delivery_eta_start', 'delivery_eta_end', 'delivery_date', 'delivery_announced_at', 'delivery_underway_at',
-  'delivery_time', 'delivery_cut_off', 'delivery_id'];
+  'delivery_time', 'delivery_cut_off', 'delivery_id', 'orders_announced', 'last_delivery', 'arrival_announced'];
 
 // A name worth showing, out of whatever was typed or stored, or '' for none.
 function nameOf(value: unknown): string {

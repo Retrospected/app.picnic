@@ -235,12 +235,12 @@ test('the main account keeps its token ids, and once there are two every title s
     assert.strictEqual(seen.tokens["order_status"].title, "tokens.order.status (Stefan)");
     assert.strictEqual(seen.tokens["order_status_a1"].title, "tokens.order.status (Anne)");
     assert.strictEqual(seen.tokens["order_status_a1"].value, "groceries_delivered");
-    assert.strictEqual(Object.keys(seen.tokens).length, 10);
+    assert.strictEqual(Object.keys(seen.tokens).length, 12);
 
     // with one account left, the titles go back to what they always were
     assert.strictEqual(await app.removeAccount("a1"), true);
     assert.deepStrictEqual(Object.keys(seen.tokens).sort(),
-      ["order_deliverydate", "order_deliveryendwindow", "order_deliverystartwindow", "order_price", "order_status"]);
+      ["order_deliverydate", "order_deliveryendwindow", "order_deliveryliveeta", "order_deliverystartwindow", "order_price", "order_status"]);
     assert.strictEqual(seen.tokens["order_status"].title, "tokens.order.status");
   } finally {
     await stop(app);
