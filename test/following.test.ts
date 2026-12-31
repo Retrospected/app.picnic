@@ -343,3 +343,46 @@ test('saving the first flow about the van has it followed from then on', async t
 
   assert.strictEqual(cards("driver_arriving").length, 1);
 });
+
+test('an account without an order is polled on, so its first order is noticed without a dashboard', async t => {
+  const { settings, picnic, poll, pass, names } = await boot(t);
+
+  // signed in with nothing ordered
+  await poll();
+  assert.deepStrictEqual(names(), []);
+
+  picnic.summary = [order("A", 48 * HOUR)];
+  await pass(6 * HOUR + MINUTE, 10 * MINUTE);
+
+  assert.deepStrictEqual(names(), ["groceries_ordered"]);
+  assert.strictEqual(settings["delivery_id"], "A");
+});
+
+test('a first poll that fails is tried again', async t => {
+  const { account, picnic, poll, pass, names } = await boot(t);
+  const answer = account.utils.getOrderStatus;
+
+  account.utils.getOrderStatus = async () => { throw new Error("no connection"); };
+  await poll();
+
+  account.utils.getOrderStatus = answer;
+  picnic.summary = [order("A", 48 * HOUR)];
+  await pass(6 * HOUR + MINUTE, 10 * MINUTE);
+
+  assert.deepStrictEqual(names(), ["groceries_ordered"]);
+});
+
+test('signing out and in again starts the polling again', async t => {
+  const { account, settings, picnic, poll, pass, names } = await boot(t);
+
+  await poll();
+  await account.signOut();
+  assert.strictEqual(account._runningInterval, undefined);
+
+  Object.assign(settings, { "username": "someone", "password": "secret", "x-picnic-auth": "token" });
+  await poll();
+  picnic.summary = [order("A", 48 * HOUR)];
+  await pass(6 * HOUR + MINUTE, 10 * MINUTE);
+
+  assert.deepStrictEqual(names(), ["groceries_ordered"]);
+});

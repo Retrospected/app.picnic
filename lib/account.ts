@@ -956,6 +956,12 @@ export default class Account {
     return new Promise((resolve, reject) => {
       if (this.settings.getKeys().indexOf("x-picnic-auth") > -1 && this.settings.getKeys().indexOf("username") > -1 && this.settings.getKeys().indexOf("password") > -1) {
         this.debug("Polling for new order info")
+
+        // An account that never had an order has no status to pick an interval
+        // by, at a start or after signing in, and would be polled this once and
+        // never again. Before the answer, which may not come.
+        if (this._runningInterval === undefined) this.changeInterval(DEFAULT_POLL_INTERVAL);
+
         this.getOrderStatus().then(summary => this._processSummary(summary))
           .then(() => this._logProblem("Polling Picnic", null), error => this._pollFailed(error))
           .then(() => resolve(), error => {
